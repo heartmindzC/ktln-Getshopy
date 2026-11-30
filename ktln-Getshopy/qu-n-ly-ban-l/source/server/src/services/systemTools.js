@@ -14,7 +14,7 @@
  * không phản hồi; kết quả đệm 20 s để mở trang nhiều lần không dồn yêu cầu vào các dịch vụ.
  *
  * Cổng lấy theo cấu hình đang chạy (đọc 30/11/2026): Grafana qua Tailscale Serve :3001, MinIO
- * Console :9001, ClickHouse :8123, Kafka UI :8085 (docker-compose.demo.yml, KAFKA_UI_PORT), Swagger
+ * Console :9001, ClickHouse :8123, Kafka UI :8085 (docker-compose.yml, KAFKA_UI_PORT), Swagger
  * của AI-Rec qua gateway /ai-rec/docs (cùng origin với trang admin trong tailnet).
  * Không có trong danh sách: Prometheus, Loki (không publish cổng, xem qua Grafana), ai-bot (không có
  * giao diện), Kafka Connect (chỉ API JSON).
