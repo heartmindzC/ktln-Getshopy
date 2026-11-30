@@ -31,6 +31,7 @@ const Reviews           = lazy(() => import('./pages/Reviews'));
 const DataLakeDemo      = lazy(() => import('./pages/DataLakeDemo'));
 const ChatbotManagement = lazy(() => import('./pages/ChatbotManagement'));
 const BehaviorAnalytics = lazy(() => import('./pages/BehaviorAnalytics'));
+const SystemTools       = lazy(() => import('./pages/SystemTools'));
 
 // ── Lazy: B2C sub-routes (không cần cho first paint) ─────────────
 const ProductList   = lazy(() => import('./pages/b2c/ProductList'));
@@ -114,6 +115,7 @@ export default function App() {
                     <Route path="reviews"        element={<Reviews />} />
                     <Route path="behavior"       element={<BehaviorAnalytics />} />
                     <Route path="chatbot"        element={<ChatbotManagement />} />
+                    <Route path="system"         element={<SystemTools />} />
                   </Route>
 
                   {/* B2C Storefront — Home eager, sub-routes lazy */}
