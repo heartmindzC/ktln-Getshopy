@@ -104,7 +104,8 @@ const vi = {
     // Menu admin — trước đây AppLayout truyền thẳng chữ hiển thị vào t()
     reviews: 'Đánh giá',
     behavior: 'Phân tích hành vi',
-    chatbot: 'Quản lý Chatbot AI'
+    chatbot: 'Quản lý Chatbot AI',
+    system: 'Công cụ hệ thống'
   },
   shop: {
     all_products: 'Tất cả sản phẩm',

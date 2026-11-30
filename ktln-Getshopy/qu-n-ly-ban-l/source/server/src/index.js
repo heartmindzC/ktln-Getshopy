@@ -1011,6 +1011,11 @@ app.use('/api/b2b', b2bRouter);
 const adminOrdersRouter = require('./routes/adminOrders');
 app.use('/api/b2b', adminOrdersRouter);
 
+// ─── CÔNG CỤ HỆ THỐNG (trang "Công cụ hệ thống", 30/11/2026) ──
+// Sau requireAdmin: cổng / đường dẫn nội bộ chỉ trả cho quản trị viên.
+const systemToolsRouter = require('./routes/systemTools');
+app.use('/api/b2b', systemToolsRouter);
+
 // ─── AI ADMIN ROUTES (MLOps — ChatLog quản lý & trigger train) ──
 const aiAdminRouter = require('./routes/aiAdmin');
 app.use('/api/b2b', aiAdminRouter);

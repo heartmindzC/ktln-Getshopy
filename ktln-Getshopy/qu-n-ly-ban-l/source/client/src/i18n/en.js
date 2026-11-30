@@ -99,7 +99,8 @@ const en = {
     flash_sale_happening: 'Flash Sale is Happening',
     reviews: 'Reviews',
     behavior: 'Behavior Analytics',
-    chatbot: 'AI Chatbot'
+    chatbot: 'AI Chatbot',
+    system: 'System tools'
   },
   shop: {
     all_products: 'All Products',
