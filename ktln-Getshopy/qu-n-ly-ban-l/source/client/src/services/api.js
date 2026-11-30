@@ -148,6 +148,8 @@ export const api = {
     shipOrder: (id) => request(`/b2b/orders/${encodeURIComponent(id)}/shipping`, { method: 'POST' }),
     cancelOrder: (id, reason) =>
       request(`/b2b/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
+    // Công cụ hệ thống (30/11/2026): { checked_at, tools: [{ key, group, name, description, login, link, status, latency_ms }] }
+    getSystemTools: () => request('/b2b/system-tools'),
     // Phân trang ở máy chủ — trả { data, total, page, limit }
     // status: all | active | inactive (16/11/2026)
     getCustomers: ({ page = 1, limit = 20, search = '', status = 'all' } = {}) =>

@@ -6,7 +6,7 @@ import {
   AlertOutlined, CarOutlined, SettingOutlined, LogoutOutlined,
   GlobalOutlined, BellOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
   ShoppingOutlined, StarOutlined, RobotOutlined, BarChartOutlined,
-  MoonOutlined, SunOutlined,
+  MoonOutlined, SunOutlined, AppstoreOutlined,
 } from '@ant-design/icons';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { key: '/admin/reviews',        icon: <StarOutlined />,            labelKey: 'nav.reviews' },
   { key: '/admin/behavior',       icon: <BarChartOutlined />,        labelKey: 'nav.behavior' },
   { key: '/admin/chatbot',        icon: <RobotOutlined />,           labelKey: 'nav.chatbot' },
+  { key: '/admin/system',         icon: <AppstoreOutlined />,        labelKey: 'nav.system' },
 ];
 
 export default function AppLayout() {
