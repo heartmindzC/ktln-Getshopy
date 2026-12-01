@@ -25,15 +25,16 @@ const READY_TTL_MS = 60_000;
 const branchSql = (branchId) => (branchId && branchId !== 'ALL' ? `AND branch_id = '${branchId}'` : '');
 
 /**
- * Xu hướng doanh thu `days` ngày gần nhất.
- * Mart theo ngày nên cửa sổ tính theo ngày lịch giờ nghiệp vụ, kể cả trọn ngày đầu
- * (view cũ lấy từ đúng thời điểm now() - days nên ngày đầu chỉ có một phần).
+ * Xu hướng doanh thu trong `days` ngày lịch (giờ nghiệp vụ) kết thúc ở ngày `to` ('YYYY-MM-DD').
+ * (01/12/2026) Thêm `to` để biểu đồ theo đúng ngày quản trị viên chọn trên dashboard; trước đó
+ * cửa sổ luôn kết thúc ở hôm nay. Cả hai nguồn dùng cùng một cửa sổ ngày nên cho cùng kết quả.
  */
-function trendQueries({ days, branchId, tz }) {
+function trendQueries({ days, to, branchId, tz }) {
   const b = branchSql(branchId);
+  const win = `BETWEEN addDays(toDate('${to}'), -${days - 1}) AND toDate('${to}')`;
   return {
-    mart: `SELECT revenue_date AS date, sum(paid_revenue) AS revenue, sum(paid_items) AS orders FROM ${MART} WHERE revenue_date >= toDate(subtractDays(now(), ${days}), '${tz}') ${b} GROUP BY date HAVING orders > 0 ORDER BY date`,
-    view: `SELECT toDate(order_date, '${tz}') as date, SUM(net_amount) as revenue, COUNT(*) as orders FROM ${VIEW} WHERE order_date >= subtractDays(now(), ${days}) AND payment_status = 'PAID' ${b} GROUP BY date ORDER BY date`,
+    mart: `SELECT revenue_date AS date, sum(paid_revenue) AS revenue, sum(paid_items) AS orders FROM ${MART} WHERE revenue_date ${win} ${b} GROUP BY date HAVING orders > 0 ORDER BY date`,
+    view: `SELECT toDate(order_date, '${tz}') as date, SUM(net_amount) as revenue, COUNT(*) as orders FROM ${VIEW} WHERE toDate(order_date, '${tz}') ${win} AND payment_status = 'PAID' ${b} GROUP BY date ORDER BY date`,
   };
 }
 

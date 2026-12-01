@@ -20,7 +20,10 @@
  * giao diện), Kafka Connect (chỉ API JSON).
  */
 
-const PROBE_TIMEOUT_MS = 1500;
+// 4 s chứ không 1,5 s (01/12/2026): Kafka UI (JVM) trả lời lượt đầu sau khi để yên rất chậm — đo
+// từ container server: /actuator/health lượt đầu 2,3 s, các lượt sau ~20 ms — nên với 1,5 s trang
+// báo "Không phản hồi" dù dịch vụ vẫn chạy. Các probe chạy song song nên trang chờ tối đa 4 s.
+const PROBE_TIMEOUT_MS = 4000;
 const CACHE_TTL_MS = 20_000;
 
 const num = (v, d) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : d);
@@ -43,7 +46,7 @@ function buildTools(env = process.env) {
       description: 'Topic CDC, consumer group, connector Debezium và S3 sink',
       login: null,
       link: { scheme: 'http', port: num(env.KAFKA_UI_PORT, 8085), path: '/' },
-      probe: 'http://kafka-ui:8080/',
+      probe: 'http://kafka-ui:8080/actuator/health', // nhẹ hơn trang chủ (không render HTML)
     },
     {
       key: 'minio', group: 'Dữ liệu', name: 'MinIO Console',
