@@ -50,7 +50,7 @@ services:
         VITE_WS_URL: ""
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
     ports:
-      - "${CLIENT_PORT:-3000}:80"
+      - "127.0.0.1:${CLIENT_PORT:-3000}:80"   # chỉ loopback; khách vào qua gateway / Tailscale
     depends_on:
       server:
         condition: service_healthy
@@ -185,7 +185,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-getshopy}
       POSTGRES_USER: ${POSTGRES_USER:-getshopy}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thieu .env - xin file .env tu chu repo, dat o thu muc goc roi chay lai}
-    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]   # chỉ loopback, xem ghi chú ở clickhouse
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Thư mục trên MÁY THẬT, không phải volume. Volume bị xoá (down -v, prune,
@@ -230,10 +230,16 @@ services:
     # ảo cạn RAM và kernel diệt ClickHouse. Có trần thì ClickHouse tự giới hạn ở 90% mức
     # này và từ chối/tràn đĩa thay vì bị diệt. Mặc định cho Docker 7,8 GB (xem .env.example).
     mem_limit: ${CLICKHOUSE_MEM_LIMIT:-3g}
+    # Cổng hạ tầng (01/12/2026): trước đây publish trên mọi địa chỉ nên máy trong LAN — và qua
+    # IPv6 công khai của máy chủ có thể cả Internet — gọi thẳng được ClickHouse (user default
+    # không mật khẩu), Kafka, Kafka Connect, Postgres, MinIO. Container gọi nhau bằng tên service
+    # nên không cần cổng publish; cổng chỉ để dùng trên chính máy chủ (127.0.0.1). Riêng ClickHouse
+    # HTTP và MinIO Console mở trên GATEWAY_BIND_IP (IP tailnet ở production, như Kafka UI) để trang
+    # "Công cụ hệ thống" của admin mở được ClickHouse Play và MinIO Console trong tailnet.
     ports:
-      - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
       # 9000 là cổng mặc định của cả ClickHouse TCP lẫn MinIO — đổi để khỏi đụng
-      - "${CLICKHOUSE_TCP_PORT:-9010}:9000"
+      - "127.0.0.1:${CLICKHOUSE_TCP_PORT:-9010}:9000"
     volumes:
       - clickhouse_data:/var/lib/clickhouse
       - ./ktln-Getshopy/qu-n-ly-ban-l/source/clickhouse-init:/docker-entrypoint-initdb.d:ro
@@ -294,7 +300,7 @@ services:
   kafka:
     image: confluentinc/cp-kafka:7.4.0
     depends_on: [zookeeper]
-    ports: ["${KAFKA_PORT:-9092}:9092"]
+    ports: ["127.0.0.1:${KAFKA_PORT:-9092}:9092"]   # chỉ loopback, xem ghi chú ở clickhouse
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
@@ -313,7 +319,7 @@ services:
     build:
       context: ./local-infra-sandbox/kafka-connect
     depends_on: [kafka]
-    ports: ["${KAFKA_CONNECT_PORT:-8083}:8083"]
+    ports: ["127.0.0.1:${KAFKA_CONNECT_PORT:-8083}:8083"]   # REST không xác thực — chỉ loopback
     environment:
       CONNECT_BOOTSTRAP_SERVERS: 'kafka:29092'
       CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
@@ -374,8 +380,8 @@ services:
     build:
       context: ./local-infra-sandbox/minio
     ports:
-      - "${MINIO_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "${GATEWAY_BIND_IP:-127.0.0.1}:${MINIO_CONSOLE_PORT:-9001}:9001"   # tailnet, xem ghi chú ở clickhouse
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?thieu .env - xin file .env tu chu repo, dat o thu muc goc roi chay lai}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?thieu .env - xin file .env tu chu repo, dat o thu muc goc roi chay lai}
