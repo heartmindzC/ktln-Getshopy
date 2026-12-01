@@ -578,6 +578,22 @@ TCP** cho nó (hàng đợi listen), nên nginx không gặp "connection refused
 gửi tới đó chờ tới khi hết thời gian (khách bỏ — k6 60 s —, hoặc `proxy_read_timeout` 120 s của gateway).
 `least_conn` thấy bản treo giữ nhiều kết nối dở nên thôi chọn nó — chỉ vài request đầu bị kẹt.
 
+### 11.x. Lịch sử cảnh báo (01/12/2026)
+
+Contact point `getshopy-email` có hai receiver: email (như trên) và webhook `getshopy-alert-history`
+gọi `POST http://gateway/api/alerts/grafana-webhook` với `Authorization: Bearer ${GRAFANA_ALERT_WEBHOOK_TOKEN}`.
+Mỗi thông báo (báo / hết lỗi) thành một dòng của `analytics.alert_events` (ClickHouse, chỉ ghi thêm);
+quản trị viên bấm "Xác nhận" ở `/admin/alerts` thì ghi thêm dòng `acknowledged` (ai, lúc nào). Trạng thái
+một lần cảnh báo = gộp các dòng cùng `(fingerprint, startsAt)` — `server/src/services/grafanaAlerts.js`.
+
+- Bật: đặt `GRAFANA_ALERT_WEBHOOK_TOKEN` trong `.env` (chuỗi ngẫu nhiên), tạo lại các bản server và
+  `docker compose up -d --no-deps grafana`. Chưa đặt: server trả 503 cho webhook, email vẫn đi.
+- Webhook và email độc lập: webhook lỗi không chặn email (Grafana ghi lỗi gửi của receiver đó).
+- Luật không truy vấn được nguồn dữ liệu đến dưới tên `DatasourceError` / `DatasourceNoData`; lịch sử
+  ghi tên luật thật từ nhãn `rulename`.
+- Đã thử trên một Grafana 13.2.5 tạm (01/12/2026): nạp provisioning không lỗi với token mặc định;
+  payload thật báo / hết lỗi của một luật thử được đọc đúng (cùng `startsAt`, `endsAt` có nano giây).
+
 ## 12. Hướng phát triển: tự hồi phục khi server treo
 
 Hiện tại: bản **chết** tự quay lại (restart policy, mục 7), bản **treo** chỉ được **phát hiện và báo**

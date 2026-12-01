@@ -21,6 +21,7 @@ const { bus } = require('./cluster');
 const { createWsFanout } = require('./cluster/wsFanout');
 const { createRateLimitStore } = require('./middleware/rateLimitStore');
 const { createLoginLimiter } = require('./middleware/loginLimiter');
+const grafanaAlerts = require('./services/grafanaAlerts');
 const { createGracefulShutdown } = require('./lifecycle/gracefulShutdown');
 const BehaviorService = require('./services/BehaviorService');
 
@@ -548,41 +549,81 @@ app.get('/api/analytics/orders', authMiddleware, async (req, res) => {
 });
 
 // ─── ALERTS ───────────────────────────────────────────────────
+// Lịch sử cảnh báo vận hành (01/12/2026): Grafana gửi email như cũ VÀ gọi webhook dưới đây;
+// mỗi lần báo, hết lỗi, xác nhận là một dòng của analytics.alert_events (chỉ ghi thêm).
+// Trạng thái một lần cảnh báo = gộp các dòng cùng (fingerprint, startsAt) — services/grafanaAlerts.js.
+// Bảng dùng alert_id / rule_name, client đọc event_id / event_type (hợp đồng với giao diện) -> AS
+// trong activeAlertsSql / alertHistorySql.
+
+async function insertAlertEvents(rows) {
+  if (!rows.length) return;
+  await ch.insert({
+    table: 'analytics.alert_events', values: rows, format: 'JSONEachRow',
+    // startsAt / endsAt là ISO có 'Z' -> best_effort đọc đúng múi giờ.
+    clickhouse_settings: { date_time_input_format: 'best_effort' },
+  });
+}
+
+// Không dùng JWT: người gọi là Grafana (cùng mạng Docker, qua gateway). Xác thực bằng
+// "Authorization: Bearer ${GRAFANA_ALERT_WEBHOOK_TOKEN}" (contact-points.yml). Đường này không
+// mở ra Internet (khối công khai của gateway trả 404 cho /api/ ngoài /api/b2c, /api/ai).
+app.post('/api/alerts/grafana-webhook', async (req, res) => {
+  const token = process.env.GRAFANA_ALERT_WEBHOOK_TOKEN || '';
+  if (!token) return res.status(503).json({ error: 'Chưa cấu hình GRAFANA_ALERT_WEBHOOK_TOKEN' });
+  if (!grafanaAlerts.checkWebhookAuth(req.headers.authorization, token)) return res.status(401).json({ error: 'Sai khoá webhook' });
+  try {
+    const rows = grafanaAlerts.rowsFromGrafanaPayload(req.body);
+    await insertAlertEvents(rows);
+    console.log('[grafana-alerts]', JSON.stringify({
+      status: req.body && req.body.status, stored: rows.length,
+      rules: [...new Set(rows.map((r) => r.rule_name))],
+    }));
+    res.json({ success: true, stored: rows.length });
+  } catch (err) {
+    console.error('[grafana-alerts]', err);
+    res.status(500).json({ error: 'Không lưu được cảnh báo' });
+  }
+});
+
 app.get('/api/alerts/active', authMiddleware, async (req, res) => {
   try {
-    // P-06: Column projection — ClickHouse columnar DB, SELECT * đọc thừa I/O
-    //
-    // Bảng dùng alert_id / rule_name, nhưng client đọc event_id / event_type.
-    // Đổi tên bằng AS ở đây thay vì sửa client: cột trong ClickHouse là tên do
-    // pipeline đặt, còn event_id/event_type là hợp đồng với giao diện. Trước đó
-    // query chọn thẳng event_id nên mọi request trả 500 — và AppLayout gọi
-    // /alerts/active trên MỌI trang admin, chỉ là lỗi bị nuốt trong .catch().
-    const rows = await queryClickHouse(`
-      SELECT alert_id AS event_id, rule_name AS event_type, severity, message, branch_id, triggered_at, acknowledged
-      FROM analytics.alert_events
-      WHERE acknowledged = 0
-      ORDER BY
-        CASE severity WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2 WHEN 'MEDIUM' THEN 3 ELSE 4 END,
-        triggered_at DESC
-      LIMIT 50
-    `);
-    res.json(rows);
+    // Lần cảnh báo còn hiệu lực: có dòng BÁO, chưa có dòng HẾT LỖI hay XÁC NHẬN.
+    res.json(await queryClickHouse(grafanaAlerts.activeAlertsSql()));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[alerts/active]', err);
+    res.status(500).json({ error: 'Không đọc được cảnh báo' });
   }
 });
 
 app.get('/api/alerts/history', authMiddleware, async (req, res) => {
   try {
-    // P-06: Column projection
-    const rows = await queryClickHouse(`
-      SELECT alert_id AS event_id, rule_name AS event_type, severity, message, branch_id, triggered_at, acknowledged
-      FROM analytics.alert_events
-      ORDER BY triggered_at DESC LIMIT 100
-    `);
-    res.json(rows);
+    // Mọi sự kiện (báo, hết lỗi, xác nhận), mới nhất trước.
+    res.json(await queryClickHouse(grafanaAlerts.alertHistorySql()));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[alerts/history]', err);
+    res.status(500).json({ error: 'Không đọc được lịch sử cảnh báo' });
+  }
+});
+
+// Quản trị viên xác nhận đã nắm một cảnh báo đang báo: ghi thêm dòng "acknowledged" (ai, lúc nào);
+// cảnh báo rời danh sách đang báo nhưng vẫn ở lịch sử. Không sửa dòng cũ.
+app.post('/api/alerts/:id/acknowledge', authMiddleware, async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^[0-9a-f]{20}$/.test(id)) return res.status(400).json({ error: 'Mã cảnh báo không hợp lệ' });
+  try {
+    const rs = await ch.query({
+      query: 'SELECT alert_id, rule_name, branch_id, severity, message, details FROM analytics.alert_events WHERE alert_id = {id:String} LIMIT 1',
+      query_params: { id }, format: 'JSONEachRow',
+    });
+    const [firing] = await rs.json();
+    if (!firing) return res.status(404).json({ error: 'Không tìm thấy cảnh báo' });
+    if (JSON.parse(firing.details || '{}').status !== 'firing') return res.status(409).json({ error: 'Chỉ xác nhận được cảnh báo đang báo' });
+    const admin = await prisma.user.findUnique({ where: { id: req.adminUser.id }, select: { email: true } }).catch(() => null);
+    await insertAlertEvents([grafanaAlerts.acknowledgeRow(firing, (admin && admin.email) || `admin#${req.adminUser.id}`)]);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[alerts/acknowledge]', err);
+    res.status(500).json({ error: 'Không xác nhận được cảnh báo' });
   }
 });
 

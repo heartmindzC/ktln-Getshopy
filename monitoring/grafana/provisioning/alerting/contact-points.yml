@@ -18,3 +18,16 @@ contactPoints:
           singleEmail: true
           subject: '{{ template "getshopy.email.subject" . }}'
           message: '{{ template "getshopy.email.message" . }}'
+      # Lịch sử cảnh báo (01/12/2026): cùng điểm nhận nên mỗi thông báo (báo / hết lỗi) đi CẢ email
+      # lẫn webhook. Máy chủ API ghi vào analytics.alert_events; trang quản trị /admin/alerts đọc lại.
+      # Gọi qua gateway (khối tailnet, cân bằng tải giữa các bản server); đường này không mở ra
+      # Internet. Webhook lỗi (chưa đặt token, server bận) không ảnh hưởng email — hai receiver độc lập.
+      - uid: getshopy-alert-history
+        type: webhook
+        disableResolveMessage: false     # cần cả thông báo "đã hết" để đóng cảnh báo trong lịch sử
+        settings:
+          url: http://gateway/api/alerts/grafana-webhook
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: ${GRAFANA_ALERT_WEBHOOK_TOKEN}
+          maxAlerts: 100

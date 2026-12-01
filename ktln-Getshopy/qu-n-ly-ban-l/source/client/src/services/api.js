@@ -92,6 +92,7 @@ export const api = {
   reconciliation: (params = {}) => request('/reconciliation/status?' + new URLSearchParams(params)),
   activeAlerts: () => request('/alerts/active'),
   alertHistory: () => request('/alerts/history'),
+  acknowledgeAlert: (id) => request(`/alerts/${encodeURIComponent(id)}/acknowledge`, { method: 'POST' }),
 
   fulfillment: (params = {}) => request('/supply-chain/fulfillment?' + new URLSearchParams(params)),
   slaSummary: (params = {}) => request('/supply-chain/sla-summary?' + new URLSearchParams(params)),
