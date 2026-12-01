@@ -155,8 +155,9 @@ test('toKpiFields: % so với hôm qua, giá trị đơn TB theo đơn, tỷ l�
 test('SQL dùng đúng một quy tắc trạng thái cho cả hai nhánh', () => {
   const h = hotTodaySql(TODAY, 'Asia/Ho_Chi_Minh');
   const w = warehouseTodaySql(TODAY, 'Asia/Ho_Chi_Minh');
-  assert.ok(h.includes(REVENUE_RULES.paid_or_confirmed.hot));
-  assert.ok(w.includes(REVENUE_RULES.paid_or_confirmed.warehouse));
+  assert.ok(h.includes(REVENUE_RULES.paid_only.hot));
+  assert.ok(w.includes(REVENUE_RULES.paid_only.warehouse));
+  assert.ok(!w.includes("status = 'CONFIRMED'"), 'doanh thu chỉ tính đơn đã thu tiền');
   assert.ok(h.includes('FROM realtime.orders_live FINAL'));
   assert.ok(w.includes('uniqExactIf(order_id'), 'kho phải đếm đơn, không đếm dòng');
   assert.ok(hotTodaySql(TODAY, 'UTC', 'paid_only').includes("sumIf(sub_total, d = toDate('2026-11-16') AND payment_status = 'PAID')"));
