@@ -95,3 +95,37 @@ test('loginLimiter: lượt đăng nhập đúng không bị đếm', async () =
     assert.equal((await post(port, '/login', { password: 'sai' })).status, 429);
   });
 });
+
+// ─── Đánh dấu đã giao (orderLifecycle.markDelivered) ────────────────────────
+
+const lifecycle = require('../src/services/payment/orderLifecycle');
+
+function fakeTx(order) {
+  const writes = [];
+  return {
+    writes,
+    order: {
+      findUnique: async () => order,
+      update: async (args) => { writes.push(['order.update', args]); return { ...order, ...args.data }; },
+    },
+    loyaltyTransaction: { count: async () => 0, create: async (a) => { writes.push(['loyalty.create', a]); } },
+    b2CCustomer: { update: async (a) => { writes.push(['customer.update', a]); } },
+  };
+}
+
+test('markDelivered: đơn chuyển khoản còn chờ thanh toán bị từ chối, không ghi gì, không tích điểm', async () => {
+  const tx = fakeTx({ id: 'O1', status: 'PENDING_PAYMENT', payment_method: 'BANK_TRANSFER', payment_status: 'PENDING', total: 5_000_000, customer_id: 7n });
+  await assert.rejects(() => lifecycle.markDelivered(tx, 'O1'), /chờ thanh toán/);
+  assert.deepEqual(tx.writes, []);
+});
+
+test('markDelivered: chỉ nhận đơn CONFIRMED hoặc SHIPPING', async () => {
+  for (const status of ['CONFIRMED', 'SHIPPING']) {
+    const tx = fakeTx({ id: 'O2', status, payment_method: 'COD', payment_status: 'UNPAID', total: 1_000_000, customer_id: null });
+    const r = await lifecycle.markDelivered(tx, 'O2');
+    assert.equal(tx.writes[0][1].data.status, 'DELIVERED', status);
+    assert.equal(tx.writes[0][1].data.payment_status, 'PAID', 'COD ghi nhận đã thu tiền lúc giao');
+    assert.equal(r.earned, 0);
+  }
+  await assert.rejects(() => lifecycle.markDelivered(fakeTx({ id: 'O3', status: 'CANCELLED' }), 'O3'), /đã huỷ/);
+});
