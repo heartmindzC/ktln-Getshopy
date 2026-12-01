@@ -634,6 +634,10 @@ services:
       # KHÔNG để trống: contact point không có địa chỉ thì Grafana KHÔNG khởi động được (đã thử).
       # Chưa đặt -> địa chỉ .invalid (RFC 2606, không ai nhận): Grafana vẫn chạy, chỉ ghi lỗi gửi mail.
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-chua-dat-ALERT_EMAIL_TO@example.invalid}
+      # Khoá webhook ghi lịch sử cảnh báo (contact-points.yml -> POST /api/alerts/grafana-webhook).
+      # Server đọc cùng biến qua env_file. Cũng KHÔNG để trống (cùng lý do như trên); chưa đặt thì
+      # server trả 503 cho webhook, email vẫn đi bình thường.
+      GRAFANA_ALERT_WEBHOOK_TOKEN: ${GRAFANA_ALERT_WEBHOOK_TOKEN:-chua-dat-GRAFANA_ALERT_WEBHOOK_TOKEN}
       # Mở Grafana là vào thẳng dashboard cân bằng tải
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/getshopy/getshopy-load-balancing.json
     volumes:
