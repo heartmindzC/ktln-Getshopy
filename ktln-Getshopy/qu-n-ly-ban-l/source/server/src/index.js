@@ -20,6 +20,7 @@ const { trendQueries, categoryQueries, createMartReadiness } = require('./servic
 const { bus } = require('./cluster');
 const { createWsFanout } = require('./cluster/wsFanout');
 const { createRateLimitStore } = require('./middleware/rateLimitStore');
+const { createLoginLimiter } = require('./middleware/loginLimiter');
 const { createGracefulShutdown } = require('./lifecycle/gracefulShutdown');
 const BehaviorService = require('./services/BehaviorService');
 
@@ -132,6 +133,9 @@ const limiter = rateLimit({
 app.use('/api/', (req, res, next) =>
   req.path.startsWith('/payment/webhook') ? next() : limiter(req, res, next)
 );
+// Chống dò mật khẩu (01/12/2026): chỉ lượt đăng nhập thất bại bị đếm, quá
+// LOGIN_RATE_LIMIT_MAX (mặc định 10) lần trong 15 phút thì 429 — middleware/loginLimiter.js.
+app.use(['/api/auth/login', '/api/b2c/auth/login'], createLoginLimiter({ client: redis }));
 
 // ─── CLICKHOUSE CLIENT ──────────────────────────────────────────
 const ch = createClient({
@@ -158,7 +162,9 @@ function bizToday(offsetDays = 0) {
 // Chỉ admin gọi được (requireAdmin) nhưng vẫn chặn giá trị lạ để không ai chèn SQL.
 const _DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const _ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-app.use(['/api/dashboard', '/api/analytics', '/api/reconciliation', '/api/alerts', '/api/financial'], (req, res, next) => {
+// /api/supply-chain thêm 01/12/2026: fulfillment và sla-summary cũng ghép branch_id, date_from,
+// date_to vào SQL nhưng trước đó nằm ngoài danh sách kiểm này.
+app.use(['/api/dashboard', '/api/analytics', '/api/reconciliation', '/api/alerts', '/api/financial', '/api/supply-chain'], (req, res, next) => {
   const q = req.query;
   for (const k of ['date', 'date_from', 'date_to']) {
     if (q[k] !== undefined && q[k] !== '' && !_DATE_RE.test(String(q[k]))) return res.status(400).json({ error: `${k} phải có dạng YYYY-MM-DD` });
@@ -708,15 +714,9 @@ app.get('/api/financial/vouchers', authMiddleware, async (req, res) => {
   }
 });
 
-// ─── PRODUCTS (Legacy) ────────────────────────────────────────
-app.get('/api/products', async (req, res) => {
-  try {
-    const products = await prisma.product.findMany();
-    res.json(products.map(p => ({ ...p, id: Number(p.id) })));
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
+// GET /api/products (legacy) đã bỏ ngày 01/12/2026: không cần đăng nhập, trả MỌI cột của
+// toàn bộ bảng Product (600.000 dòng) không phân trang; giao diện không còn gọi.
+// Cửa hàng dùng /api/b2c/products, trang quản trị dùng /api/b2b/products (đều có phân trang).
 
 // ─── HEALTH CHECK ─────────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

@@ -5,6 +5,8 @@ const { cached, redis, isConnected: redisIsConnected } = require('../redis');
 const { bus } = require('../cluster');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const { validateReviewInput, isValidNewPassword } = require('../services/reviewInput');
 const router = express.Router();
 
 /**
@@ -662,8 +664,10 @@ router.get('/products', async (req, res) => {
     totalAllPromise.catch(() => {});
 
     const { category_id, brand_ids, search, sort, branch_id, page = 1, limit = 12, min_price, max_price } = req.query;
-    const pageNumber = parseInt(page, 10) || 1;
-    const limitNumber = parseInt(limit, 10) || 12;
+    const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+    // Trần 100 dòng/trang (01/12/2026): giao diện xin tối đa 24; không có trần thì một
+    // request ?limit=99999 bắt máy chủ đọc và trả hàng chục nghìn sản phẩm một lúc.
+    const limitNumber = Math.min(100, Math.max(1, parseInt(limit, 10) || 12));
     const skip = (pageNumber - 1) * limitNumber;
     const parsedMinPrice = min_price ? parseFloat(min_price) : null;
     const parsedMaxPrice = max_price ? parseFloat(max_price) : null;
@@ -1039,21 +1043,27 @@ router.get('/orders/me', authB2C, async (req, res) => {
   }
 });
 
-// Add Review
-router.post('/products/:id/reviews', async (req, res) => {
+// Add Review — chỉ khách đã đăng nhập (01/12/2026). Trước đây route không có middleware và
+// nhận tên người đánh giá từ body, trong khi /api/b2c/* mở ra Internet: ai cũng gửi được đánh
+// giá mạo danh và kéo Product.rating. Giờ tên lấy từ tài khoản, điểm 1–5, nội dung ≤ 2000 ký tự.
+router.post('/products/:id/reviews', authB2C, async (req, res) => {
   try {
     const { id } = req.params;
-    const { reviewer, rating, comment } = req.body;
-    
-    if (!rating || !comment) return res.status(400).json({ error: 'Rating and comment are required' });
+    const input = validateReviewInput(id, req.body);
+    if (!input.ok) return res.status(400).json({ error: input.error });
+    const { rating, comment } = input.value;
+
+    const product = await prisma.product.findUnique({ where: { id: BigInt(id) }, select: { id: true } });
+    if (!product) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+    const customer = await prisma.b2CCustomer.findUnique({ where: { id: req.b2cUser.id }, select: { full_name: true } });
 
     const newReview = await prisma.review.create({
       data: {
-        id: 'REV-' + Date.now(),
+        id: 'REV-' + Date.now() + '-' + crypto.randomBytes(3).toString('hex'),
         product_id: BigInt(id),
-        reviewer: reviewer || 'Khách hàng',
-        rating: parseInt(rating),
-        comment: comment,
+        reviewer: (customer && customer.full_name) || 'Khách hàng',
+        rating,
+        comment,
         date: new Date()
       }
     });
@@ -1082,7 +1092,8 @@ router.post('/products/:id/reviews', async (req, res) => {
       review_count: agg._count.id,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[reviews]', err);
+    res.status(500).json({ error: 'Không gửi được đánh giá, vui lòng thử lại' });
   }
 });
 
@@ -1299,12 +1310,20 @@ router.post('/auth/social', async (req, res) => {
 router.post('/auth/set-password', authB2C, async (req, res) => {
   try {
     const { new_password } = req.body;
-    if (!new_password) return res.status(400).json({ error: 'Vui lòng cung cấp mật khẩu mới' });
+    if (!isValidNewPassword(new_password)) {
+      return res.status(400).json({ error: 'Mật khẩu phải từ 6 đến 128 ký tự' });
+    }
 
-    const password_hash = await bcrypt.hash(new_password, 10);
     let user = await prisma.b2CCustomer.findUnique({ where: { id: req.b2cUser.id } });
-    
     if (!user) return res.status(404).json({ error: 'Không tìm thấy người dùng' });
+    // Route này chỉ để tài khoản Google đặt mật khẩu LẦN ĐẦU (giao diện chỉ hiện nút khi chưa có
+    // mật khẩu). Trước 01/12/2026 nó ghi đè cả mật khẩu đang có mà không hỏi mật khẩu cũ: ai cầm
+    // được token của khách là đổi luôn mật khẩu, chiếm tài khoản. Đổi mật khẩu đã có thì đi luồng
+    // quên mật khẩu (OTP qua email).
+    if (user.password_hash) {
+      return res.status(409).json({ error: 'Tài khoản đã có mật khẩu. Dùng chức năng Quên mật khẩu để đặt lại.' });
+    }
+    const password_hash = await bcrypt.hash(new_password, 10);
 
     let newProvider = user.provider || '';
     if (!newProvider.includes('local')) {
@@ -1319,7 +1338,8 @@ router.post('/auth/set-password', authB2C, async (req, res) => {
     const { password_hash: _, ...userWithoutPass } = user;
     res.json({ success: true, user: { ...userWithoutPass, has_password: true, id: Number(userWithoutPass.id) } });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[auth/set-password]', err);
+    res.status(500).json({ error: 'Không đặt được mật khẩu, vui lòng thử lại' });
   }
 });
 

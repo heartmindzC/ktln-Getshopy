@@ -1585,16 +1585,23 @@ export default function ProductDetail() {
 
   const submitReview = async () => {
     if (!reviewComment.trim()) return message.error('Vui lòng nhập nội dung đánh giá!');
+    // Máy chủ chỉ nhận đánh giá của khách đã đăng nhập (01/12/2026) — mời đăng nhập trước,
+    // nội dung đang gõ vẫn giữ trong ô.
+    if (!b2cUser && !localStorage.getItem('b2c_token')) {
+      message.warning('Vui lòng đăng nhập để gửi đánh giá');
+      if (typeof openAuthModal === 'function') openAuthModal();
+      return;
+    }
     try {
       setSubmittingReview(true);
-      const res = await api.b2c.addReview(id, { rating: reviewRating, comment: reviewComment });
+      const res = await api.b2c.addReview(id, { rating: reviewRating, comment: reviewComment.trim() });
       if (res.success) {
         message.success('Đánh giá của bạn đã được gửi thành công!');
         trackReviewSubmit(Number(id), reviewRating);
         setProduct({ ...product, reviews: [res.review, ...(product.reviews || [])] });
         setReviewComment(''); setReviewRating(5);
       }
-    } catch (err) { message.error('Lỗi khi gửi đánh giá'); }
+    } catch (err) { message.error(err.message || 'Lỗi khi gửi đánh giá'); }
     finally { setSubmittingReview(false); }
   };
 
