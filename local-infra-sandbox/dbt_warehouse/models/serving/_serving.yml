@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: mart_revenue
-    description: "Doanh thu theo ngày × danh mục × thương hiệu × phương thức thanh toán. Dashboard đọc paid_revenue, KHÔNG phải gross_revenue."
+    description: "Doanh thu theo ngày (giờ nghiệp vụ) × chi nhánh × danh mục × thương hiệu × phương thức thanh toán. Dashboard đọc paid_revenue / paid_items, KHÔNG phải gross_revenue."
     columns:
       - name: revenue_date
         tests: [not_null]
