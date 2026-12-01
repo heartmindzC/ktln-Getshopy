@@ -561,6 +561,8 @@ export default function ProductList() {
         if ((prodData.data || []).length === 0 && searchQuery.trim()) {
           setIsAiLoading(true);
           setAiSearchDone(false);
+          // Xoá kết quả AI của lần tìm trước: nếu lần gọi này lỗi, không được hiện lại danh sách cũ.
+          setAiResults([]);
           try {
             const result = await api.ai.smartSearch(searchQuery);
             setAiResults(result?.products || []);
@@ -1281,7 +1283,11 @@ export default function ProductList() {
               </Title>
               {!loading && (
                 <Text style={{ color: subCol, fontSize: 13 }}>
-                  {totalProducts.toLocaleString('vi-VN')} sản phẩm tìm thấy
+                  {/* Tìm thường không ra kết quả thì danh sách bên dưới là của AI: đếm theo danh sách đó,
+                      không hiện "0 sản phẩm tìm thấy" ngay trên các sản phẩm AI gợi ý (01/12/2026). */}
+                  {products.length === 0 && aiSearchDone && aiResults.length > 0
+                    ? `${aiResults.length.toLocaleString('vi-VN')} sản phẩm AI gợi ý`
+                    : `${totalProducts.toLocaleString('vi-VN')} sản phẩm tìm thấy`}
                 </Text>
               )}
             </div>

@@ -157,6 +157,14 @@ async function markDelivered(tx, orderId) {
   if (order.status === 'CANCELLED') {
     throw new Error('Không đánh dấu giao thành công cho đơn đã huỷ');
   }
+  // Cùng quy tắc với nút "Đã giao" của trang quản trị (orderAdmin.allowedActions): chỉ từ
+  // CONFIRMED hoặc SHIPPING. Trước 01/12/2026 hàm chỉ chặn đơn đã huỷ, nên gọi thẳng API cho
+  // đơn chuyển khoản còn PENDING_PAYMENT vẫn đánh dấu được đã giao — và tích điểm — dù chưa có tiền.
+  if (order.status !== 'CONFIRMED' && order.status !== 'SHIPPING') {
+    throw new Error(order.status === 'PENDING_PAYMENT'
+      ? 'Đơn còn chờ thanh toán, chưa đánh dấu giao thành công được'
+      : `Không đánh dấu giao thành công cho đơn ở trạng thái ${order.status}`);
+  }
 
   // COD: tiền thu lúc giao, nên đây cũng là lúc ghi nhận đã thanh toán.
   const codPaid = order.payment_method === 'COD' && order.payment_status === 'UNPAID';

@@ -159,12 +159,16 @@ export default function Dashboard() {
     clearTimeout(retryTimer.current);
     setLoading(true);
     const dateStr = date.format('YYYY-MM-DD');
+    // Ba biểu đồ chi nhánh / danh mục / xu hướng lấy 30 ngày KẾT THÚC Ở NGÀY ĐANG CHỌN, giống thẻ
+    // KPI và biểu đồ theo giờ. Trước 01/12/2026 chúng luôn tính 30 ngày tới hôm nay nên chọn một
+    // ngày trong quá khứ thì phần trên đổi mà phần dưới vẫn trống.
+    const fromStr = date.subtract(29, 'day').format('YYYY-MM-DD');
     const parts = [
       ['KPI',                  () => api.kpis({ branch_id: branch, date: dateStr }),     setKpis],
       ['doanh thu theo giờ',   () => api.revenueByHour({ branch_id: branch, date: dateStr }), setHourData],
-      ['chi nhánh / khu vực',  () => api.revenueByBranch({ branch_id: branch }),           setBranchData],
-      ['danh mục',             () => api.revenueByCategory({ branch_id: branch }),         setCatData],
-      ['xu hướng 30 ngày',     () => api.revenueTrend({ days: 30, branch_id: branch }),    setTrendData],
+      ['chi nhánh / khu vực',  () => api.revenueByBranch({ branch_id: branch, date_from: fromStr, date_to: dateStr }), setBranchData],
+      ['danh mục',             () => api.revenueByCategory({ branch_id: branch, date_from: fromStr, date_to: dateStr }), setCatData],
+      ['xu hướng 30 ngày',     () => api.revenueTrend({ days: 30, branch_id: branch, date_to: dateStr }), setTrendData],
     ];
     const results = await Promise.allSettled(parts.map(([, fn]) => fn()));
     const failed = [];

@@ -27,6 +27,7 @@ const { prisma } = require('../db');
 const BehaviorService = require('../services/BehaviorService');
 const PSC = require('../services/ProductSpecsCache');
 const { authB2C, optionalAuthB2C } = require('../middleware/authB2C');
+const { requireAdmin } = require('../middleware/requireAdmin');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/b2c/track — Batch track user events
@@ -248,13 +249,16 @@ router.get('/wishlist', authB2C, async (req, res) => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/b2c/behavior/stats — Debug: Thống kê behavior events
+// Chỉ quản trị (01/12/2026): route nằm dưới /api/b2c nên trước đây mở ra Internet, ai cũng
+// đọc được số đếm và cả thông báo lỗi của ClickHouse.
 // ─────────────────────────────────────────────────────────────────────────────
-router.get('/behavior/stats', async (req, res) => {
+router.get('/behavior/stats', requireAdmin, async (req, res) => {
   try {
     const stats = await BehaviorService.getStats();
     res.json(stats);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[behavior/stats]', err);
+    res.status(500).json({ error: 'Không đọc được thống kê hành vi' });
   }
 });
 
