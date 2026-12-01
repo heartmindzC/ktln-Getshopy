@@ -21,31 +21,33 @@
  */
 
 // ─── QUY TẮC TRẠNG THÁI: MỘT CHỖ DUY NHẤT ─────────────────────────────────
-// Câu hỏi CÒN MỞ với người dùng (16/11/2026): khoá luận viết doanh thu "chỉ đơn đã thu
-// tiền", nhưng view analytics.sale_orders (scripts/etl/compat-sale-orders.sql) map
+// (01/12/2026) Người dùng chốt: doanh thu = CHỈ đơn đã thu tiền (paid_only), cho thẻ KPI
+// lẫn mọi biểu đồ — khớp câu chữ khoá luận. Trước đó dùng paid_or_confirmed, vì view
+// analytics.sale_orders (scripts/etl/compat-sale-orders.sql) map
 //     status = if(payment_status = 'PAID', 'CONFIRMED', order_status)
 // nên status = 'CONFIRMED' nghĩa là: ĐÃ THU TIỀN, HOẶC đơn đang ở trạng thái CONFIRMED dù
 // chưa thu (COD vừa đặt). Đơn COD chuyển SHIPPING mà chưa thu thì lại rơi ra, tới khi
-// DELIVERED + PAID mới tính lại. Chưa đổi quy tắc ở đây — chỉ gom về một chỗ:
+// DELIVERED + PAID mới tính lại (đo 01/12/2026: 9.041 dòng COD CONFIRMED chưa thu, khoảng
+// 95,6 tỉ đồng, bị cộng vào doanh thu theo quy tắc cũ). Quy tắc gom về một chỗ:
 //   - `hot`       : điều kiện trên cột của realtime.orders_live (status = Order.status);
 //   - `warehouse` : điều kiện trên view analytics.sale_orders.
 // Hai vế của cùng một quy tắc phải chọn ra đúng cùng một tập đơn (đã đối chiếu, xem trên).
-// Đổi quy tắc: đổi REVENUE_RULE. Muốn các BIỂU ĐỒ khác của dashboard (theo giờ, chi nhánh,
-// danh mục, xu hướng — vẫn lọc status = 'CONFIRMED' trên view) đổi theo thì phải sửa cả
-// mapping trong compat-sale-orders.sql, nếu không thẻ KPI và biểu đồ sẽ lệch nhau.
+// Đổi quy tắc: đổi REVENUE_RULE và đổi theo điều kiện của các BIỂU ĐỒ (index.js: theo giờ,
+// theo chi nhánh lọc payment_status = 'PAID'; xu hướng, theo danh mục đọc mart_revenue.paid_*
+// qua RevenueMartService), nếu không thẻ KPI và biểu đồ sẽ lệch nhau.
 const REVENUE_RULES = {
-  // Đang dùng — y hệt view hiện tại.
+  // Dùng tới 01/12/2026 — y hệt điều kiện status = 'CONFIRMED' trên view.
   paid_or_confirmed: {
     hot: "(payment_status = 'PAID' OR status = 'CONFIRMED')",
     warehouse: "status = 'CONFIRMED'",
   },
-  // Theo câu chữ khoá luận: chỉ đơn đã thu tiền.
+  // Đang dùng (từ 01/12/2026) — theo câu chữ khoá luận: chỉ đơn đã thu tiền.
   paid_only: {
     hot: "payment_status = 'PAID'",
     warehouse: "payment_status = 'PAID'",
   },
 };
-const REVENUE_RULE = 'paid_or_confirmed';
+const REVENUE_RULE = 'paid_only';
 
 // Đơn huỷ theo nghĩa của view: status = 'VOIDED' <=> chưa PAID và order_status = 'VOIDED'.
 // Order.status hiện KHÔNG có giá trị VOIDED (chỉ CONFIRMED/SHIPPING/DELIVERED/COMPLETED/

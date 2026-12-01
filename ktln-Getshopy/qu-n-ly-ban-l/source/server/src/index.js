@@ -14,6 +14,7 @@ const { requireAdmin } = require('./middleware/requireAdmin');
 const { validateCustomerInfo } = require('./utils/validators');
 const { redis, isConnected: redisIsConnected, cached: redisCached } = require('./redis');
 const { createKpiToday, toKpiFields } = require('./services/KpiTodayService');
+const { trendQueries, categoryQueries, createMartReadiness } = require('./services/RevenueMartService');
 // Cân bằng tải nhiều bản server (18/11/2026): bus Redis Pub/Sub giữa các bản, rate limit đếm
 // chung trong Redis, WebSocket phát cho client của mọi bản, tắt êm khi nhận SIGTERM.
 const { bus } = require('./cluster');
@@ -212,6 +213,9 @@ const kpiToday = createKpiToday({
   tz: BUSINESS_TZ,
   today: () => bizToday(),
 });
+// Biểu đồ xu hướng / theo danh mục đọc serving.mart_revenue khi bảng đã có đủ cột của
+// bản dbt mới; chưa có thì đọc view analytics.sale_orders như trước (RevenueMartService).
+const martRevenueReady = createMartReadiness({ query: queryClickHouseHot });
 
 async function fetchWithCache(cacheKey, ttl, queryStr) {
   if (redisIsConnected()) {
@@ -336,7 +340,7 @@ app.get('/api/analytics/revenue/by-hour', authMiddleware, async (req, res) => {
     const branchFilter = branch_id && branch_id !== 'ALL' ? `AND branch_id = '${branch_id}'` : '';
     const cacheKey = `revHour:${branch_id || 'ALL'}:${targetDate}`;
 
-    const query = `SELECT toHour(order_date, '${BUSINESS_TZ}') as hour, SUM(net_amount) as revenue, COUNT(*) as orders FROM analytics.sale_orders WHERE toDate(order_date, '${BUSINESS_TZ}') = '${targetDate}' AND status = 'CONFIRMED' ${branchFilter} GROUP BY hour ORDER BY hour`;
+    const query = `SELECT toHour(order_date, '${BUSINESS_TZ}') as hour, SUM(net_amount) as revenue, COUNT(*) as orders FROM analytics.sale_orders WHERE toDate(order_date, '${BUSINESS_TZ}') = '${targetDate}' AND payment_status = 'PAID' ${branchFilter} GROUP BY hour ORDER BY hour`;
     const rows = await fetchWithCache(cacheKey, 300, query);
 
     const map = {};
@@ -359,7 +363,7 @@ app.get('/api/analytics/revenue/by-branch', authMiddleware, async (req, res) => 
     const to = date_to || bizToday();
     const cacheKey = `revBranch:${from}:${to}`;
 
-    const query = `SELECT branch_id, branch_name, region, SUM(net_amount) as revenue, COUNT(*) as orders, countIf(status='VOIDED') * 100.0 / count() as void_rate FROM analytics.sale_orders WHERE toDate(order_date, '${BUSINESS_TZ}') BETWEEN '${from}' AND '${to}' AND status = 'CONFIRMED' GROUP BY branch_id, branch_name, region ORDER BY revenue DESC`;
+    const query = `SELECT branch_id, branch_name, region, SUM(net_amount) as revenue, COUNT(*) as orders, countIf(status='VOIDED') * 100.0 / count() as void_rate FROM analytics.sale_orders WHERE toDate(order_date, '${BUSINESS_TZ}') BETWEEN '${from}' AND '${to}' AND payment_status = 'PAID' GROUP BY branch_id, branch_name, region ORDER BY revenue DESC`;
     const rows = await fetchWithCache(cacheKey, 600, query);
 
     res.json(rows.map((r, i) => ({ ...r, rank: i + 1, revenue: parseFloat(r.revenue), orders: parseInt(r.orders), void_rate: parseFloat(parseFloat(r.void_rate).toFixed(1)) })));
@@ -373,10 +377,9 @@ app.get('/api/analytics/revenue/by-category', authMiddleware, async (req, res) =
     const { date_from, date_to, branch_id } = req.query;
     const from = date_from || bizToday(-30);
     const to = date_to || bizToday();
-    const branchFilter = branch_id && branch_id !== 'ALL' ? `AND branch_id = '${branch_id}'` : '';
-    const cacheKey = `revCat:${branch_id || 'ALL'}:${from}:${to}`;
-
-    const query = `SELECT product_category as category, SUM(net_amount) as revenue, COUNT(*) as orders FROM analytics.sale_orders WHERE toDate(order_date, '${BUSINESS_TZ}') BETWEEN '${from}' AND '${to}' AND status = 'CONFIRMED' ${branchFilter} GROUP BY category ORDER BY revenue DESC`;
+    const source = (await martRevenueReady()) ? 'mart' : 'view';
+    const cacheKey = `revCat:${branch_id || 'ALL'}:${from}:${to}:${source}`;
+    const query = categoryQueries({ from, to, branchId: branch_id, tz: BUSINESS_TZ })[source];
     const rows = await fetchWithCache(cacheKey, 600, query);
 
     const total = rows.reduce((s, r) => s + parseFloat(r.revenue), 0);
@@ -393,11 +396,11 @@ app.get('/api/analytics/revenue/by-category', authMiddleware, async (req, res) =
 
 app.get('/api/analytics/revenue/trend', authMiddleware, async (req, res) => {
   try {
-    const { days = 30, branch_id } = req.query;
-    const branchFilter = branch_id && branch_id !== 'ALL' ? `AND branch_id = '${branch_id}'` : '';
-    const cacheKey = `revTrend:${branch_id || 'ALL'}:${days}`;
-
-    const query = `SELECT toDate(order_date, '${BUSINESS_TZ}') as date, SUM(net_amount) as revenue, COUNT(*) as orders FROM analytics.sale_orders WHERE order_date >= subtractDays(now(), ${days}) AND status = 'CONFIRMED' ${branchFilter} GROUP BY date ORDER BY date`;
+    const { branch_id } = req.query;
+    const days = Number(req.query.days) || 30;
+    const source = (await martRevenueReady()) ? 'mart' : 'view';
+    const cacheKey = `revTrend:${branch_id || 'ALL'}:${days}:${source}`;
+    const query = trendQueries({ days, branchId: branch_id, tz: BUSINESS_TZ })[source];
     const data = await fetchWithCache(cacheKey, 300, query);
     res.json(data.map(r => ({ date: r.date, revenue: parseFloat(r.revenue), orders: parseInt(r.orders) })));
   } catch (err) {

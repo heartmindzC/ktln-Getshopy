@@ -28,7 +28,7 @@ $DC up -d
 $DC ps          # chờ các service "healthy"; bootstrap "Exited (0)" là đúng
 ```
 
-[`docker-compose.demo.yml`](../../docker-compose.demo.yml) thêm Kafka UI và mở cổng 8000 của AI-Rec. File gốc không bị sửa.
+[`docker-compose.demo.yml`](../../docker-compose.demo.yml) mở cổng 8000 của AI-Rec. Kafka UI nằm sẵn trong file gốc từ 30/11/2026 (cổng 8085, chỉ trong tailnet), mở từ trang admin "Công cụ hệ thống".
 
 Nếu trình chiếu qua link public: kiểm tra tunnel cloudflared sau khi bật lại môi trường, xem URL có đổi không.
 

@@ -2,15 +2,24 @@
 # Build image + deploy lên máy production. Cách DUY NHẤT để image mới tới production
 # (push/merge vào build_prod chỉ chạy CI):
 #
-#   1. Comment trên PR đã MERGE vào build_prod — cả comment chỉ gồm đúng
-#        /rebuild   hoặc   rebuild   (không phân biệt hoa thường; alias /deploy)
-#      -> build lại TỪ ĐẦU (no-cache) commit HEAD hiện tại của build_prod -> deploy -> trả lời
-#         trên PR (✅/❌, tag, sha build_prod, link lần chạy, kết quả health check).
+#   1. Comment trên PR đã MERGE vào build_prod — cả comment chỉ gồm đúng một lệnh
+#      (không phân biệt hoa thường):
+#        /rebuild   hoặc   rebuild   (alias /deploy)
+#          -> build commit HEAD hiện tại của build_prod CÓ CACHE -> deploy -> trả lời trên PR
+#             (✅/❌, tag, sha build_prod, kiểu build, link lần chạy, kết quả health check).
+#        /rebuild fresh   hoặc   rebuild fresh
+#          -> như trên nhưng build TỪ ĐẦU (no-cache, kéo lại base image) — khi cần vá base
+#             image / thư viện hệ thống, hoặc nghi cache hỏng.
 #      "rebuild" nằm trong một câu dài hơn KHÔNG kích hoạt.
+#      Vì sao mặc định có cache (01/12/2026): build no-cache làm MỌI layer đổi digest, máy
+#      production phải kéo lại cả 4 image (~667 MB nén). Tối 30/11 GHCR chỉ trả ~0,22 MB/s nên
+#      lần deploy sha-3fbd80f mất 42 phút, quá hạn chờ 25 phút của deploy.yml. Có cache, layer
+#      phụ thuộc (node_modules, thư viện Python, base image) giữ nguyên digest -> chỉ kéo layer
+#      mã nguồn vừa đổi.
 #   2. Actions > Rebuild & Deploy > Run workflow (deploy lại / quay về):
 #        tag trống, rebuild bỏ chọn -> deploy image sha-<HEAD build_prod> đã có
 #        tag = sha-<40 ký tự>        -> deploy (quay về) đúng image đó
-#        rebuild chọn                -> build lại HEAD build_prod rồi deploy
+#        rebuild chọn                -> build lại HEAD build_prod rồi deploy (thêm fresh = từ đầu)
 #
 # Cả issue_comment lẫn workflow_dispatch chạy file workflow của NHÁNH MẶC ĐỊNH (main), nên
 # commit cần build được đọc tường minh từ build_prod qua API, không dùng github.sha.
@@ -33,7 +42,12 @@ on:
         required: false
         default: ''
       rebuild:
-        description: 'Build lại HEAD build_prod từ đầu rồi mới deploy (bỏ qua ô tag)'
+        description: 'Build lại HEAD build_prod rồi mới deploy (bỏ qua ô tag)'
+        type: boolean
+        required: false
+        default: false
+      fresh:
+        description: 'Khi rebuild: build từ đầu, không dùng cache (chậm hơn, máy production kéo lại toàn bộ image)'
         type: boolean
         required: false
         default: false
@@ -64,6 +78,7 @@ jobs:
     outputs:
       go: ${{ steps.check.outputs.go }}
       build: ${{ steps.check.outputs.build }}
+      fresh: ${{ steps.check.outputs.fresh }}
       sha: ${{ steps.check.outputs.sha }}
       tag: ${{ steps.check.outputs.tag }}
     steps:
@@ -78,6 +93,7 @@ jobs:
           PR: ${{ github.event.issue.number }}
           IN_TAG: ${{ inputs.tag }}
           IN_REBUILD: ${{ inputs.rebuild }}
+          IN_FRESH: ${{ inputs.fresh }}
         run: |
           set -euo pipefail
           shopt -s extglob
@@ -93,11 +109,15 @@ jobs:
           stop() { echo "go=false" >> "$GITHUB_OUTPUT"; reply "❌ $1"; echo "::error::$1"; exit 1; }
           head_of_branch() { api "https://api.github.com/repos/$REPO/branches/$DEPLOY_BRANCH" | jq -r '.commit.sha'; }
 
+          fresh=false
           if [ "$EVENT" = issue_comment ]; then
-            # Cả comment (bỏ khoảng trắng đầu/cuối, chữ thường) phải đúng là một lệnh
+            # Cả comment (bỏ khoảng trắng đầu/cuối, chữ thường, gộp khoảng trắng giữa) phải đúng
+            # là một lệnh
             t="${BODY//$'\r'/}"; t="${t##+([[:space:]])}"; t="${t%%+([[:space:]])}"; t="${t,,}"
+            t="${t//+([[:space:]])/ }"
             case "$t" in
               /rebuild|rebuild|/deploy) ;;
+              "/rebuild fresh"|"rebuild fresh") fresh=true ;;
               *) echo "go=false" >> "$GITHUB_OUTPUT"; echo "Không phải lệnh rebuild — bỏ qua."; exit 0 ;;
             esac
             api -X POST "https://api.github.com/repos/$REPO/issues/comments/$COMMENT_ID/reactions" \
@@ -118,6 +138,7 @@ jobs:
             sha=$(head_of_branch)
           elif [ "$IN_REBUILD" = true ]; then
             build=true
+            [ "$IN_FRESH" = true ] && fresh=true
             sha=$(head_of_branch)
           elif [ -n "$IN_TAG" ]; then
             [[ "$IN_TAG" =~ ^sha-([0-9a-f]{40})$ ]] || stop "tag phải là sha-<40 ký tự hex>."
@@ -129,9 +150,9 @@ jobs:
           fi
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || stop "Không đọc được HEAD của $DEPLOY_BRANCH."
           {
-            echo "go=true"; echo "build=$build"; echo "sha=$sha"; echo "tag=sha-$sha"
+            echo "go=true"; echo "build=$build"; echo "fresh=$fresh"; echo "sha=$sha"; echo "tag=sha-$sha"
           } >> "$GITHUB_OUTPUT"
-          echo "build=$build, deploy sha-$sha (yêu cầu bởi $ACTOR qua $EVENT)"
+          echo "build=$build (fresh=$fresh), deploy sha-$sha (yêu cầu bởi $ACTOR qua $EVENT)"
 
   images:
     name: Build image (HEAD build_prod)
@@ -144,7 +165,8 @@ jobs:
     with:
       sha: ${{ needs.guard.outputs.sha }}
       branch: build_prod
-      fresh: true
+      # Mặc định có cache; chỉ "/rebuild fresh" (hoặc ô fresh khi chạy tay) mới build từ đầu.
+      fresh: ${{ needs.guard.outputs.fresh == 'true' }}
 
   deploy:
     name: Deploy
@@ -180,6 +202,7 @@ jobs:
           COMMENT_ID: ${{ github.event.comment.id }}
           TAG: ${{ needs.guard.outputs.tag }}
           SHA: ${{ needs.guard.outputs.sha }}
+          FRESH: ${{ needs.guard.outputs.fresh }}
           IMAGES: ${{ needs.images.result }}
           DEPLOY: ${{ needs.deploy.result }}
           STATUS: ${{ needs.deploy.outputs.status }}
@@ -206,6 +229,7 @@ jobs:
           body="$icon $head
 
           - Image: ${tick}${TAG}${tick}
+          - Kiểu build: $([ "$FRESH" = true ] && echo 'từ đầu (no-cache)' || echo 'có cache')
           - build_prod: ${tick}${SHA}${tick}
           - Máy production: ${MESSAGE:-(không có phản hồi)}
           - Lần chạy: $RUN_URL"
