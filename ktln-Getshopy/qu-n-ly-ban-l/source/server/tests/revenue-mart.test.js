@@ -7,18 +7,18 @@ const { trendQueries, categoryQueries, createMartReadiness, READY_SQL, REQUIRED_
 
 const TZ = 'Asia/Ho_Chi_Minh';
 
-test('trend: mart đọc paid_revenue / paid_items theo ngày giờ nghiệp vụ', () => {
-  const { mart } = trendQueries({ days: 30, branchId: 'ALL', tz: TZ });
+test('trend: mart đọc paid_revenue / paid_items trong 30 ngày kết thúc ở ngày đã chọn', () => {
+  const { mart } = trendQueries({ days: 30, to: '2026-10-21', branchId: 'ALL', tz: TZ });
   assert.match(mart, /FROM serving\.mart_revenue/);
   assert.match(mart, /sum\(paid_revenue\) AS revenue, sum\(paid_items\) AS orders/);
-  assert.match(mart, /revenue_date >= toDate\(subtractDays\(now\(\), 30\), 'Asia\/Ho_Chi_Minh'\)/);
+  assert.match(mart, /revenue_date BETWEEN addDays\(toDate\('2026-10-21'\), -29\) AND toDate\('2026-10-21'\)/);
   assert.match(mart, /HAVING orders > 0/);
   assert.doesNotMatch(mart, /branch_id =/);
 });
 
-test('trend: view (đường dự phòng) cũng chỉ tính dòng đã thu tiền', () => {
-  const { view } = trendQueries({ days: 7, branchId: 'br-hcm-01', tz: TZ });
-  assert.equal(view, "SELECT toDate(order_date, 'Asia/Ho_Chi_Minh') as date, SUM(net_amount) as revenue, COUNT(*) as orders FROM analytics.sale_orders WHERE order_date >= subtractDays(now(), 7) AND payment_status = 'PAID' AND branch_id = 'br-hcm-01' GROUP BY date ORDER BY date");
+test('trend: view (đường dự phòng) cùng cửa sổ ngày, chỉ tính dòng đã thu tiền', () => {
+  const { view } = trendQueries({ days: 7, to: '2026-11-30', branchId: 'br-hcm-01', tz: TZ });
+  assert.equal(view, "SELECT toDate(order_date, 'Asia/Ho_Chi_Minh') as date, SUM(net_amount) as revenue, COUNT(*) as orders FROM analytics.sale_orders WHERE toDate(order_date, 'Asia/Ho_Chi_Minh') BETWEEN addDays(toDate('2026-11-30'), -6) AND toDate('2026-11-30') AND payment_status = 'PAID' AND branch_id = 'br-hcm-01' GROUP BY date ORDER BY date");
 });
 
 test('by-category: lọc chi nhánh ở cả hai nguồn, mart lọc theo revenue_date', () => {

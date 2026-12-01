@@ -397,10 +397,11 @@ app.get('/api/analytics/revenue/by-category', authMiddleware, async (req, res) =
 app.get('/api/analytics/revenue/trend', authMiddleware, async (req, res) => {
   try {
     const { branch_id } = req.query;
-    const days = Number(req.query.days) || 30;
+    const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 366);
+    const to = req.query.date_to || bizToday(); // định dạng đã được middleware analytics kiểm
     const source = (await martRevenueReady()) ? 'mart' : 'view';
-    const cacheKey = `revTrend:${branch_id || 'ALL'}:${days}:${source}`;
-    const query = trendQueries({ days, branchId: branch_id, tz: BUSINESS_TZ })[source];
+    const cacheKey = `revTrend:${branch_id || 'ALL'}:${days}:${to}:${source}`;
+    const query = trendQueries({ days, to, branchId: branch_id, tz: BUSINESS_TZ })[source];
     const data = await fetchWithCache(cacheKey, 300, query);
     res.json(data.map(r => ({ date: r.date, revenue: parseFloat(r.revenue), orders: parseInt(r.orders) })));
   } catch (err) {
