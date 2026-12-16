@@ -446,7 +446,6 @@ export default function OnboardingModal({ open, onClose, mode = 'first' }) {
                   </div>
 
                   <div className="ob-search-box">
-                    <span className="ob-search-icon">🔍</span>
                     <input
                       type="text"
                       className="ob-search-input"
@@ -559,7 +558,6 @@ export default function OnboardingModal({ open, onClose, mode = 'first' }) {
                   </div>
 
                   <div className="ob-search-box">
-                    <span className="ob-search-icon">🔍</span>
                     <input
                       type="text"
                       className="ob-search-input"
@@ -643,7 +641,7 @@ export default function OnboardingModal({ open, onClose, mode = 'first' }) {
 
                   {totalDisliked === 0 && (
                     <div className="ob-step4-tip">
-                      💡 Nếu bạn không có ác cảm với món hàng nào, hãy bấm <strong>"Hoàn tất"</strong> ngay bên dưới.
+                      Nếu bạn không có ác cảm với món hàng nào, hãy bấm <strong>"Hoàn tất"</strong> ngay bên dưới.
                     </div>
                   )}
 
@@ -683,7 +681,6 @@ export default function OnboardingModal({ open, onClose, mode = 'first' }) {
                       </div>
 
                       <div className="ob-search-box">
-                        <span className="ob-search-icon">🔍</span>
                         <input
                           type="text"
                           className="ob-search-input"
@@ -1106,7 +1103,7 @@ const CSS = `
 .ob-search-input {
   width: 100%;
   height: 38px;
-  padding: 0 34px 0 34px;
+  padding: 0 34px 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--soft);
@@ -1119,15 +1116,6 @@ const CSS = `
   background: var(--card);
   border-color: #10b981;
   box-shadow: 0 0 0 3px rgba(16, 185, 129, .12);
-}
-.ob-search-icon {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 13px;
-  color: var(--sub);
-  pointer-events: none;
 }
 .ob-search-clear {
   position: absolute;

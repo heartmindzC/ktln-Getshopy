@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Form, Input, Button, message, Alert, Tooltip, ConfigProvider, theme as antdTheme } from 'antd';
 import {
-  UserOutlined, LockOutlined, GlobalOutlined, ShoppingOutlined,
+  UserOutlined, LockOutlined, ShoppingOutlined,
   MoonOutlined, SunOutlined, ArrowRightOutlined,
 } from '@ant-design/icons';
 import { useApp } from '../context/AppContext';
@@ -10,7 +10,7 @@ import { api } from '../services/api';
 import { mono, antdMonoTokens } from '../theme/monochrome';
 
 export default function Login() {
-  const { login, isDark, toggleTheme, lang, toggleLang, t } = useApp();
+  const { login, isDark, toggleTheme, t } = useApp();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const navigate = useNavigate();
@@ -57,11 +57,6 @@ export default function Login() {
           <Tooltip title={isDark ? 'Chuyển nền sáng' : 'Chuyển nền tối'}>
             <button type="button" className="al-icon-btn" onClick={toggleTheme}>
               {isDark ? <SunOutlined /> : <MoonOutlined />}
-            </button>
-          </Tooltip>
-          <Tooltip title="Đổi ngôn ngữ">
-            <button type="button" className="al-icon-btn al-icon-btn-wide" onClick={toggleLang}>
-              <GlobalOutlined /> {lang === 'vi' ? 'EN' : 'VI'}
             </button>
           </Tooltip>
         </div>
@@ -129,7 +124,6 @@ const LOGIN_CSS = `
   justify-content: center; transition: background .15s, color .15s, border-color .15s;
 }
 .admin-login .al-icon-btn:hover { background: var(--al-inv); border-color: var(--al-inv); color: var(--al-inv-fg); }
-.admin-login .al-icon-btn-wide { font-weight: 600; letter-spacing: .04em; }
 
 .admin-login .al-card {
   width: 100%; max-width: 396px; padding: 40px 36px 30px;

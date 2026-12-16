@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import useRevealOnScroll, { revealStyle } from '../../hooks/useRevealOnScroll';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import { Typography, Spin, Empty, Slider, Pagination, Input, Modal, message, Select, Popover, InputNumber, Drawer } from 'antd';
+import { Typography, Spin, Empty, Slider, Pagination, Input, Modal, message, Select, Popover, InputNumber, Drawer, ConfigProvider } from 'antd';
 import {
   ShoppingOutlined,
   RobotOutlined,
@@ -951,28 +951,30 @@ export default function ProductList() {
                   : 'Lọc theo ngân sách sản phẩm'}
               </div>
 
-              {/* Clean Range Slider (No Histogram / Chart) */}
-              <Slider
-                range
-                min={0}
-                max={100000000}
-                step={100000}
-                value={[minPrice, maxPrice]}
-                onChange={([valMin, valMax]) => {
-                  setMinPrice(valMin);
-                  setMaxPrice(valMax);
-                }}
-                styles={{
-                  track: { background: isDark ? '#ffffff' : '#111111', height: 4 },
-                  rail: { background: isDark ? 'rgba(255,255,255,0.12)' : '#e5e7eb', height: 4 },
-                  handle: {
-                    borderColor: isDark ? '#ffffff' : '#111111',
-                    background: isDark ? '#111111' : '#ffffff',
-                    boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
-                    marginTop: -5,
-                  }
-                }}
-              />
+              <ConfigProvider theme={{ components: { Slider: {
+                trackBg: textCol,
+                trackHoverBg: textCol,
+                colorPrimaryBorderHover: textCol,
+                handleColor: textCol,
+                handleActiveColor: textCol,
+                handleActiveOutlineColor: isDark ? 'rgba(255,255,255,0.3)' : 'rgba(17,17,17,0.2)',
+                handleLineWidthHover: 2,
+                handleSize: 16,
+                handleSizeHover: 16,
+              } } }}>
+                <Slider
+                  range
+                  min={0}
+                  max={100000000}
+                  step={100000}
+                  ariaLabelForHandle={['Giá tối thiểu', 'Giá tối đa']}
+                  value={[minPrice, maxPrice]}
+                  onChange={([valMin, valMax]) => {
+                    setMinPrice(valMin);
+                    setMaxPrice(valMax);
+                  }}
+                />
+              </ConfigProvider>
 
               {/* Price Pill Values */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16 }}>
@@ -1440,7 +1442,7 @@ export default function ProductList() {
           {loading ? (
             <div style={{
               display: 'grid',
-              gridTemplateColumns: viewMode === 'grid' ? gridCols : '1fr',
+              gridTemplateColumns: viewMode === 'grid' ? gridCols : 'minmax(0, 1fr)',
               gap: gridGap,
             }}>
               {Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} isDark={isDark} />)}
@@ -1502,7 +1504,7 @@ export default function ProductList() {
           ) : (
             <div style={{
               display: 'grid',
-              gridTemplateColumns: viewMode === 'grid' ? gridCols : '1fr',
+              gridTemplateColumns: viewMode === 'grid' ? gridCols : 'minmax(0, 1fr)',
               gap: viewMode === 'grid' ? gridGap : 16,
             }}>
               {products.map((p, idx) => (
@@ -1552,10 +1554,12 @@ export default function ProductList() {
                     key={p.id}
                     onClick={() => { saveFilterState(); navigate(`/product/${p.id}`); }}
                     style={{
-                      display: 'flex',
+                      display: 'grid',
+                      gridTemplateColumns: isPhone ? 'auto minmax(0, 1fr)' : 'auto minmax(0, 1fr) auto',
+                      gridTemplateAreas: isPhone ? '"image details" "image price"' : '"image details price"',
                       alignItems: 'center',
-                      gap: 20,
-                      padding: '16px 20px',
+                      gap: isPhone ? '6px 12px' : 20,
+                      padding: isPhone ? 12 : '16px 20px',
                       borderRadius: 20,
                       cursor: 'pointer',
                       transition: 'all 0.2s',
@@ -1574,9 +1578,10 @@ export default function ProductList() {
                       loading={idx < PRIORITY_IMAGES ? 'eager' : 'lazy'}
                       fetchPriority={idx < PRIORITY_IMAGES ? 'high' : undefined}
                       decoding="async"
-                      width={84}
-                      height={84}
+                      width={isPhone ? 64 : 84}
+                      height={isPhone ? 64 : 84}
                       style={{
+                        gridArea: 'image',
                         objectFit: 'contain',
                         borderRadius: 14,
                         background: isDark ? 'rgba(0,0,0,0.2)' : '#f5f5f7',
@@ -1585,42 +1590,52 @@ export default function ProductList() {
                       }}
                       onError={e => handleImageError(e, p)}
                     />
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ gridArea: 'details' }}>
                       <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: subCol, marginBottom: 2 }}>
                         {categoryLabel(p, t)}
                       </div>
-                      <div style={{ fontWeight: 600, fontSize: 15, color: textCol, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div style={{
+                        fontWeight: 600,
+                        fontSize: 15,
+                        color: textCol,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        ...(isPhone
+                          ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflowWrap: 'anywhere' }
+                          : { whiteSpace: 'nowrap' }),
+                      }}>
                         {p.name}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const pToAdd = {
-                            ...p,
-                            price: Number(p.price || 0),
-                            selectedVariant: null
-                          };
-                          addToCart(pToAdd, 1, false);
-                        }}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '8px 18px',
-                          borderRadius: 9999,
-                          border: `1.5px solid ${isDark ? 'rgba(255,255,255,0.2)' : '#e4e4e7'}`,
-                          background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
-                          color: textCol,
-                          fontWeight: 700,
-                          fontSize: 14,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <ShoppingOutlined /> {Math.round(p.price).toLocaleString('vi-VN')} đ
-                      </button>
-                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const pToAdd = {
+                          ...p,
+                          price: Number(p.price || 0),
+                          selectedVariant: null
+                        };
+                        addToCart(pToAdd, 1, false);
+                      }}
+                      style={{
+                        gridArea: 'price',
+                        justifySelf: 'start',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: isPhone ? '6px 12px' : '8px 18px',
+                        borderRadius: 9999,
+                        border: `1.5px solid ${isDark ? 'rgba(255,255,255,0.2)' : '#e4e4e7'}`,
+                        background: isDark ? 'rgba(255,255,255,0.06)' : '#ffffff',
+                        color: textCol,
+                        fontWeight: 700,
+                        fontSize: 14,
+                        whiteSpace: 'nowrap',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <ShoppingOutlined /> {Math.round(p.price).toLocaleString('vi-VN')} đ
+                    </button>
                   </div>
                 )
               ))}

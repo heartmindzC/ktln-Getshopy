@@ -4,7 +4,7 @@ import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
   DashboardOutlined, DollarOutlined, ReconciliationOutlined,
   AlertOutlined, CarOutlined, SettingOutlined, LogoutOutlined,
-  GlobalOutlined, BellOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
+  BellOutlined, MenuFoldOutlined, MenuUnfoldOutlined,
   ShoppingOutlined, StarOutlined, RobotOutlined, BarChartOutlined,
   MoonOutlined, SunOutlined, AppstoreOutlined,
 } from '@ant-design/icons';
@@ -28,7 +28,7 @@ const NAV_ITEMS = [
 ];
 
 export default function AppLayout() {
-  const { t, isDark, toggleTheme, toggleLang, lang, user, logout } = useApp();
+  const { t, isDark, toggleTheme, user, logout } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
@@ -176,12 +176,6 @@ export default function AppLayout() {
                   onClick={toggleTheme}
                   style={{ color: c.sub }}
                 />
-              </Tooltip>
-
-              <Tooltip title="Đổi ngôn ngữ">
-                <Button type="text" icon={<GlobalOutlined />} onClick={toggleLang} style={{ color: c.sub, fontSize: 13 }}>
-                  {lang.toUpperCase()}
-                </Button>
               </Tooltip>
 
               <Tooltip title="Cảnh báo đang mở">

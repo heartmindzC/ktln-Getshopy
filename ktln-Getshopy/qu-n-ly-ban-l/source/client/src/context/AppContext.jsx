@@ -1,16 +1,12 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { message } from 'antd';
 import vi from '../i18n/vi';
-import en from '../i18n/en';
 import { api } from '../services/api';
 import { currentPageSource, resetSession, useTracking } from '../hooks/useTracking';
-
-const translations = { vi, en };
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
-  const [lang, setLang] = useState(localStorage.getItem('lang') || 'vi');
   const [isDark, setIsDark] = useState(() => {
     const saved = localStorage.getItem('theme') === 'dark';
     document.documentElement.setAttribute('data-theme', saved ? 'dark' : 'light');
@@ -117,15 +113,9 @@ export function AppProvider({ children }) {
 
   const t = (key) => {
     const keys = key.split('.');
-    let val = translations[lang];
+    let val = vi;
     for (const k of keys) { val = val?.[k]; }
     return val || key;
-  };
-
-  const toggleLang = () => {
-    const next = lang === 'vi' ? 'en' : 'vi';
-    setLang(next);
-    localStorage.setItem('lang', next);
   };
 
   const toggleTheme = () => {
@@ -203,7 +193,7 @@ export function AppProvider({ children }) {
 
   return (
     <AppContext.Provider value={{
-      lang, isDark, toggleLang, toggleTheme, t, 
+      isDark, toggleTheme, t,
       user, login, logout,
       b2cUser, b2cLogin, b2cLogout,
       authOpen, setAuthOpen, openAuthModal, closeAuthModal, authSuccessCallback,

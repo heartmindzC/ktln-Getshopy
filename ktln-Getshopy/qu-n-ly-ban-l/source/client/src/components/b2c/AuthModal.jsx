@@ -499,7 +499,7 @@ export default function AuthModal({ open, onClose, onSuccess }) {
   ));
 
   return (
-    <div className="auth-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="auth-overlay">
       <div
         className="auth-card-modern"
         style={{
@@ -515,6 +515,8 @@ export default function AuthModal({ open, onClose, onSuccess }) {
       >
         {/* ── Close button ── */}
         <button
+          type="button"
+          aria-label="Đóng hộp thoại xác thực"
           onClick={onClose}
           style={{
             position: 'absolute',

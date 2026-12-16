@@ -59,7 +59,6 @@ import {
   MenuUnfoldOutlined,
   InfoCircleOutlined,
   PhoneOutlined,
-  GlobalOutlined,
   MobileOutlined,
   LaptopOutlined,
   TabletOutlined,
@@ -74,7 +73,7 @@ import {
   SunOutlined,
   MoonOutlined,
 } from '@ant-design/icons';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import AIChatbot from './AIChatbot';
 import VoiceButton from './VoiceButton';
@@ -88,7 +87,7 @@ import { api } from '../../services/api';
 const { Sider, Content, Footer } = Layout;
 
 export default function StoreLayout() {
-  const { isDark, toggleTheme, bg, compareList, lang, toggleLang, t, b2cUser, user, b2cLogout, logout, selectedBranch, setSelectedBranch, authOpen, setAuthOpen, openAuthModal, closeAuthModal, authSuccessCallback, onboardingOpen, setOnboardingOpen, onboardingMode, setOnboardingMode, openOnboarding } = useApp();
+  const { isDark, toggleTheme, bg, compareList, t, b2cUser, user, b2cLogout, logout, selectedBranch, setSelectedBranch, authOpen, setAuthOpen, openAuthModal, closeAuthModal, authSuccessCallback, onboardingOpen, setOnboardingOpen, onboardingMode, setOnboardingMode, openOnboarding } = useApp();
   const currentUser = b2cUser || user;
   const { cart, removeFromCart, cartTotal, cartCount, toggleSelect, toggleSelectAll, updateQuantity, cartOpen, setCartOpen } = useCart();
   const navigate = useNavigate();
@@ -118,6 +117,10 @@ export default function StoreLayout() {
   // Navbar dropdown states
   const [productsOpen, setProductsOpen] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  useEffect(() => {
+    setAccountMenuOpen(false);
+  }, [isPhone, routeLocation.pathname, routeLocation.search]);
 
   // Categories from DB for Products dropdown
   const CAT_ICON_MAP = {
@@ -882,7 +885,10 @@ export default function StoreLayout() {
             <SideNavItem
               icon={<PhoneOutlined />}
               label="Liên hệ"
-              onClick={() => { const el = document.getElementById('footer-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
+              onClick={() => {
+                setMobileSidebarOpen(false);
+                navigate('/about#footer-contact');
+              }}
               active={false}
             />
             <SideNavItem icon={<InfoCircleOutlined />} label="Về chúng tôi" path="/about" />
@@ -918,7 +924,7 @@ export default function StoreLayout() {
                       </div>
                     </div>
                     <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      <div onClick={() => navigate('/account')} className="user-dropdown-custom-item" style={{ color: isDark ? '#e4e4e7' : '#27272a' }}
+                      <div onClick={() => { setAccountMenuOpen(false); navigate('/account'); }} className="user-dropdown-custom-item" style={{ color: isDark ? '#e4e4e7' : '#27272a' }}
                         onMouseEnter={e => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f4f4f5'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                         <UserOutlined style={{ fontSize: 15, color: isDark ? '#a1a1aa' : '#52525b' }} />
@@ -927,7 +933,7 @@ export default function StoreLayout() {
                           <div style={{ fontSize: 11, color: isDark ? '#71717a' : '#a1a1aa' }}>Hồ sơ & thông tin tài khoản</div>
                         </div>
                       </div>
-                      <div onClick={() => navigate('/account?tab=orders')} className="user-dropdown-custom-item" style={{ color: isDark ? '#e4e4e7' : '#27272a' }}
+                      <div onClick={() => { setAccountMenuOpen(false); navigate('/account?tab=orders'); }} className="user-dropdown-custom-item" style={{ color: isDark ? '#e4e4e7' : '#27272a' }}
                         onMouseEnter={e => e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.08)' : '#f4f4f5'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                         <ShoppingOutlined style={{ fontSize: 15, color: isDark ? '#a1a1aa' : '#52525b' }} />
@@ -937,7 +943,7 @@ export default function StoreLayout() {
                         </div>
                       </div>
                       <div style={{ height: 1, background: isDark ? 'rgba(255,255,255,0.08)' : '#f4f4f5', margin: '4px 2px' }} />
-                      <div onClick={() => { b2cLogout(); logout(); message.success(t('nav.logged_out_success')); navigate('/'); }} className="user-dropdown-custom-item" style={{ color: '#ef4444' }}
+                      <div onClick={() => { setAccountMenuOpen(false); b2cLogout(); logout(); message.success(t('nav.logged_out_success')); navigate('/'); }} className="user-dropdown-custom-item" style={{ color: '#ef4444' }}
                         onMouseEnter={e => e.currentTarget.style.background = isDark ? 'rgba(239,68,68,0.12)' : '#fef2f2'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                         <LogoutOutlined style={{ fontSize: 15, color: '#ef4444' }} />
@@ -947,29 +953,47 @@ export default function StoreLayout() {
                   </div>
                 )}
                 placement="rightBottom"
-                trigger={['hover', 'click']}
-                open={isPhone ? false : undefined}
+                trigger={isPhone ? [] : ['hover', 'click']}
+                open={!isPhone && accountMenuOpen}
+                onOpenChange={setAccountMenuOpen}
               >
-                <div onClick={() => { if (isPhone) navigate('/account'); }} className="b2c-sidebar-nav-item" data-active="false" data-dark={isDark ? 'true' : 'false'} style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  padding: sidebarOpen ? '10px 14px' : '10px 0',
-                  justifyContent: sidebarOpen ? 'flex-start' : 'center',
-                  borderRadius: 10, cursor: 'pointer', marginBottom: 2,
-                  color: isDark ? 'rgba(255,255,255,0.72)' : '#52525b',
-                }}>
-                  <div style={{ position: 'relative', width: 28, height: 28, flexShrink: 0 }}>
-                    <div style={{ width: 28, height: 28, borderRadius: '50%', background: isDark ? '#27272a' : '#18181b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  aria-label={currentUser.full_name || 'Tài khoản'}
+                  aria-expanded={isPhone ? undefined : accountMenuOpen}
+                  onClick={() => {
+                    if (isPhone) {
+                      navigate('/account');
+                    } else {
+                      // Bấm chỉ mở menu, kể cả khi hover đã mở menu trước đó.
+                      setAccountMenuOpen(true);
+                    }
+                  }}
+                  className="b2c-sidebar-nav-item"
+                  data-active="false"
+                  data-dark={isDark ? 'true' : 'false'}
+                  style={{
+                    width: '100%', border: 'none', background: 'transparent', textAlign: 'left',
+                    display: 'flex', alignItems: 'center', gap: 12,
+                    padding: sidebarOpen ? '10px 14px' : '10px 0',
+                    justifyContent: sidebarOpen ? 'flex-start' : 'center',
+                    borderRadius: 10, cursor: 'pointer', marginBottom: 2,
+                    color: isDark ? 'rgba(255,255,255,0.72)' : '#52525b',
+                  }}
+                >
+                  <span style={{ position: 'relative', width: 28, height: 28, flexShrink: 0 }}>
+                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: isDark ? '#27272a' : '#18181b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <UserOutlined style={{ fontSize: 14, color: '#fff' }} />
-                    </div>
+                    </span>
                     <span style={{ position: 'absolute', bottom: 0, right: 0, width: 7, height: 7, borderRadius: '50%', background: isDark ? '#ffffff' : '#000000', border: `1.5px solid ${isDark ? '#09090b' : '#fff'}` }} />
-                  </div>
+                  </span>
                   {sidebarOpen && (
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: isDark ? '#fff' : '#18181b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentUser.full_name || 'Tài khoản'}</div>
-                      <div style={{ fontSize: 11, color: isDark ? '#a1a1aa' : '#71717a' }}>Đã đăng nhập</div>
-                    </div>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: isDark ? '#fff' : '#18181b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{currentUser.full_name || 'Tài khoản'}</span>
+                      <span style={{ display: 'block', fontSize: 11, color: isDark ? '#a1a1aa' : '#71717a' }}>Đã đăng nhập</span>
+                    </span>
                   )}
-                </div>
+                </button>
               </Dropdown>
             ) : (
               <div onClick={() => openAuthModal()} className="b2c-sidebar-nav-item" data-active="false" data-dark={isDark ? 'true' : 'false'} style={{
@@ -1027,13 +1051,6 @@ export default function StoreLayout() {
             style={{ display: 'flex', alignItems: 'center', gap: 12, padding: sidebarOpen ? '10px 14px' : '10px 0', justifyContent: sidebarOpen ? 'flex-start' : 'center', borderRadius: 8, cursor: 'pointer', color: isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.55)', marginBottom: 1 }}>
             {isDark ? <SunOutlined style={{ fontSize: 15 }} /> : <MoonOutlined style={{ fontSize: 15 }} />}
             {!sidebarCollapsed && <span style={{ fontSize: 14, fontWeight: 400 }}>{isDark ? 'Chế độ sáng' : 'Chế độ tối'}</span>}
-          </div>
-
-          {/* Language toggle */}
-          <div onClick={toggleLang} className="b2c-sidebar-nav-item" data-active="false" data-dark={isDark ? 'true' : 'false'} title={sidebarCollapsed ? 'Đổi ngôn ngữ' : undefined}
-            style={{ display: 'flex', alignItems: 'center', gap: 12, padding: sidebarOpen ? '10px 14px' : '10px 0', justifyContent: sidebarOpen ? 'flex-start' : 'center', borderRadius: 8, cursor: 'pointer', color: isDark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.55)', marginBottom: 1 }}>
-            <GlobalOutlined style={{ fontSize: 15 }} />
-            {!sidebarCollapsed && <span style={{ fontSize: 14, fontWeight: 400 }}>{lang === 'vi' ? 'Tiếng Việt' : 'English'}</span>}
           </div>
 
           {/* Collapse toggle.
@@ -1133,74 +1150,47 @@ export default function StoreLayout() {
         </Content>
 
 
-      <Footer id="footer-section" style={{ 
-        background: isDark ? '#0a0a0a' : '#ffffff', 
-        color: isDark ? '#ffffff' : '#000000',
-        padding: '64px 24px 32px', 
-        marginTop: 0,
-        borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`,
+      <Footer id="footer-section" style={{
+        background: isDark ? '#0a0a0a' : '#ffffff',
+        color: isDark ? '#f4f4f5' : '#18181b',
+        padding: isPhone ? '32px 20px' : '48px 24px',
+        borderTop: `1px solid ${isDark ? '#27272a' : '#e4e4e7'}`,
       }}>
-        <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-          <Row gutter={[48, 32]}>
+        <div style={{ maxWidth: 1060, margin: '0 auto' }}>
+          <Row gutter={[32, 24]}>
             <Col xs={24} md={8}>
-              <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.5px', marginBottom: 16, color: isDark ? '#ffffff' : '#000000' }}>GetShopy</div>
-              <p style={{ color: isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)', lineHeight: 1.8, fontSize: 14 }}>
+              <h2 style={{ fontSize: 24, marginBottom: 8 }}>GetShopy</h2>
+              <p style={{ color: isDark ? '#a1a1aa' : '#52525b', lineHeight: 1.7 }}>
                 {t('footer.description')}
               </p>
-              <div style={{ display: 'flex', gap: 14, marginTop: 24 }}>
-                {/* Social Icons */}
-                <div style={{ width: 38, height: 38, borderRadius: 8, background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)', fontSize: 13, fontWeight: 700 }}>F</div>
-                <div style={{ width: 38, height: 38, borderRadius: 8, background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)', fontSize: 13, fontWeight: 700 }}>I</div>
-                <div style={{ width: 38, height: 38, borderRadius: 8, background: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: isDark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)', fontSize: 13, fontWeight: 700 }}>Y</div>
-              </div>
-            </Col>
-            <Col xs={12} md={5}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 20, color: isDark ? '#ffffff' : '#000000', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t('footer.about')}</div>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <li 
-                  onClick={() => { navigate('/about'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  style={{ color: isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)', cursor: 'pointer', fontSize: 14, transition: 'color 0.15s' }}
-                  onMouseEnter={e => e.currentTarget.style.color = isDark ? '#ffffff' : '#000000'}
-                  onMouseLeave={e => e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)'}
-                >
-                  {t('footer.about_intro')}
-                </li>
-                {[t('footer.careers'), t('footer.terms'), t('footer.privacy')].map((item, i) => (
-                  <li key={i} style={{ color: isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)', cursor: 'pointer', fontSize: 14, transition: 'color 0.15s' }}
-                    onMouseEnter={e => e.currentTarget.style.color = isDark ? '#ffffff' : '#000000'}
-                    onMouseLeave={e => e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)'}>{item}</li>
-                ))}
-              </ul>
-            </Col>
-            <Col xs={12} md={5}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 20, color: isDark ? '#ffffff' : '#000000', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t('footer.support')}</div>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {[t('footer.help_center'), t('footer.refund'), t('footer.customer_service'), t('footer.warranty_policy')].map((item, i) => (
-                  <li key={i} style={{ color: isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)', cursor: 'pointer', fontSize: 14, transition: 'color 0.15s' }}
-                    onMouseEnter={e => e.currentTarget.style.color = isDark ? '#ffffff' : '#000000'}
-                    onMouseLeave={e => e.currentTarget.style.color = isDark ? 'rgba(255,255,255,0.5)' : 'rgba(0,0,0,0.5)'}>{item}</li>
-                ))}
-              </ul>
             </Col>
             <Col xs={24} md={6}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 20, color: isDark ? '#ffffff' : '#000000', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t('footer.download_app')}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ padding: '12px 24px', background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)', borderRadius: 8, cursor: 'pointer', textAlign: 'center', border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`, color: isDark ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.7)', fontSize: 14, fontWeight: 600, transition: 'all 0.15s' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'; }}>
-                  App Store
-                </div>
-                <div style={{ padding: '12px 24px', background: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)', borderRadius: 8, cursor: 'pointer', textAlign: 'center', border: `1px solid ${isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)'}`, color: isDark ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.7)', fontSize: 14, fontWeight: 600, transition: 'all 0.15s' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.07)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'; }}>
-                  Google Play
-                </div>
-              </div>
+              <nav aria-label={t('footer.links')}>
+                <h2 style={{ fontSize: 16, marginBottom: 10 }}>{t('footer.links')}</h2>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                  {[
+                    { path: '/about', label: t('footer.about_intro') },
+                    { path: '/shop', label: t('footer.shop') },
+                    { path: '/compare', label: t('footer.compare') },
+                  ].map(({ path, label }) => (
+                    <li key={path}>
+                      <Link to={path} onClick={() => window.scrollTo(0, 0)} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </Col>
+            <Col xs={24} md={10}>
+              <section aria-labelledby="footer-contact">
+                <h2 id="footer-contact" style={{ fontSize: 16, marginBottom: 10 }}>{t('footer.contact')}</h2>
+                <p style={{ color: isDark ? '#a1a1aa' : '#52525b', lineHeight: 1.7 }}>
+                  {t('footer.contact_description')}
+                </p>
+              </section>
             </Col>
           </Row>
-          <div style={{ borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, marginTop: 48, paddingTop: 24, textAlign: 'center', color: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.35)', fontSize: 13 }}>
-            {t('footer.copyright')}
-          </div>
         </div>
       </Footer>
 
