@@ -35,6 +35,9 @@ const BI  = require('./behaviorInteractions');
 // Docker: AI_REC_URL=http://ai-rec:8000 | Local dev: http://localhost:8000
 // ─────────────────────────────────────────────────────────────────────────────
 const AI_REC_URL = process.env.AI_REC_URL || null;
+// "Có thể bạn cần" (dự đoán mua lại tuần tới) tách khỏi ai-rec thành service riêng ai-next-week
+// (28/11/2026). Docker: AI_NEXT_WEEK_URL=http://ai-next-week:8002 | Local dev: http://localhost:8002
+const AI_NEXT_WEEK_URL = process.env.AI_NEXT_WEEK_URL || null;
 
 /**
  * Gọi AI Rec container để lấy CF-based recommendations.
@@ -647,11 +650,11 @@ async function getRelatedProducts(productId) {
 // NEW (25/11/2026): getNextWeekProducts() — section "Có thể bạn cần" ở trang chủ
 // ═════════════════════════════════════════════════════════════════════════════
 //
-// ai-rec GET /api/v1/predict/next-week/customer/{id} (nhánh feat/ai-rec-next-week-prediction,
-// ai-rec/models/next_week.py): xác suất khách MUA LẠI từng món trong W ngày tới, tính từ chu kỳ
-// mua lặp lại trong lịch sử đơn (Poisson-Gamma / IPT hazard). Khác /recommend (món mới hợp gu):
-// đây là món khách ĐÃ mua và có thể sắp cần mua lại. Response chỉ có product_id + xác suất —
-// tên, giá, ảnh lấy từ Postgres như getRecommendations.
+// ai-next-week GET /api/v1/predict/next-week/customer/{id} (từ 28/11/2026 là service riêng, trước
+// đó nằm trong ai-rec; ai-next-week/models/next_week.py): xác suất khách MUA LẠI từng món trong
+// W ngày tới, tính từ chu kỳ mua lặp lại trong lịch sử đơn (Poisson-Gamma / IPT hazard).
+// Khác /recommend (món mới hợp gu): đây là món khách ĐÃ mua và có thể sắp cần mua lại.
+// Response chỉ có product_id + xác suất — tên, giá, ảnh lấy từ Postgres như getRecommendations.
 //
 // 2 s: chưa đo được độ trễ trên production (endpoint chưa deploy lúc viết); cùng cỡ các lần gọi
 // ai-rec khác trong file (realtime 1,5 s, GET 3 s). Client gọi riêng route này nên chậm / hết giờ
@@ -660,29 +663,29 @@ const AI_REC_NEXT_WEEK_TIMEOUT_MS = 2000;
 const NEXT_WEEK_HORIZON_DAYS = 7;
 
 /**
- * Gọi ai-rec lấy dự đoán mua lại trong NEXT_WEEK_HORIZON_DAYS ngày tới.
- * ai-rec bản cũ chưa có endpoint (404), lỗi mạng, quá giờ -> [] (section ẩn, không báo lỗi khách).
+ * Gọi ai-next-week lấy dự đoán mua lại trong NEXT_WEEK_HORIZON_DAYS ngày tới.
+ * Chưa cấu hình AI_NEXT_WEEK_URL, 404, lỗi mạng, quá giờ -> [] (section ẩn, không báo lỗi khách).
  *
  * @param {number|string|bigint} customerId - B2CCustomer.id (từ token)
  * @param {number} topK
  * @returns {Promise<Array<{product_id: string, purchase_probability: number}>>} theo xác suất giảm dần
  */
 async function fetchNextWeekPredictions(customerId, topK) {
-  if (!AI_REC_URL) return [];
+  if (!AI_NEXT_WEEK_URL) return [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AI_REC_NEXT_WEEK_TIMEOUT_MS);
   try {
-    const url = `${AI_REC_URL}/api/v1/predict/next-week/customer/${encodeURIComponent(String(customerId))}`
+    const url = `${AI_NEXT_WEEK_URL}/api/v1/predict/next-week/customer/${encodeURIComponent(String(customerId))}`
       + `?top_k=${topK}&horizon_days=${NEXT_WEEK_HORIZON_DAYS}`;
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) {
-      console.warn(`[RecommendationService] next-week: ai-rec trả ${response.status}, ẩn section`);
+      console.warn(`[RecommendationService] next-week: ai-next-week trả ${response.status}, ẩn section`);
       return [];
     }
     const data = await response.json();
     return Array.isArray(data.predictions) ? data.predictions : [];
   } catch (err) {
-    console.warn('[RecommendationService] next-week: ai-rec không khả dụng, ẩn section:', err.message);
+    console.warn('[RecommendationService] next-week: ai-next-week không khả dụng, ẩn section:', err.message);
     return [];
   } finally {
     clearTimeout(timer);
@@ -699,7 +702,7 @@ async function fetchNextWeekPredictions(customerId, topK) {
  * @returns {Promise<Array>} tối đa topK sản phẩm; [] nếu khách vãng lai / ai-rec không có dữ liệu
  */
 async function getNextWeekProducts(customerId, { topK = 8 } = {}) {
-  if (!customerId || !AI_REC_URL) return [];
+  if (!customerId || !AI_NEXT_WEEK_URL) return [];
   const preds = (await fetchNextWeekPredictions(customerId, topK))
     .filter(p => p && /^\d+$/.test(String(p.product_id)));
   if (preds.length === 0) return [];

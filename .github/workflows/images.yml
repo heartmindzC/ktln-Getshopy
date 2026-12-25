@@ -1,5 +1,5 @@
 # =============================================================================
-# Build + đẩy image 4 service ứng dụng lên GHCR. Workflow tái sử dụng, KHÔNG có trigger
+# Build + đẩy image 5 service ứng dụng lên GHCR (ai-next-week thêm 28/11/2026). Workflow tái sử dụng, KHÔNG có trigger
 # riêng — chỉ được gọi sau khi đã kiểm:
 #   - rebuild-deploy.yml: comment /rebuild trên PR đã merge vào build_prod (hoặc Run workflow
 #     tick "rebuild") -> build lại ĐÚNG commit head hiện tại của build_prod (inputs.sha),
@@ -47,16 +47,16 @@ jobs:
     timeout-minutes: 30
     # Biến VITE_* có thể nằm ở mức repo HOẶC trong environment production (chủ repo đặt ở
     # đó). Biến của environment chỉ job khai báo environment mới đọc được -> leg client khai báo;
-    # ba leg còn lại không cần biến nào nên không khai (chuỗi rỗng = không dùng environment).
+    # các leg còn lại không cần biến nào nên không khai (chuỗi rỗng = không dùng environment).
     environment: ${{ matrix.service == 'client' && 'production' || '' }}
     permissions:
       contents: read
       packages: write
     strategy:
-      # Một service lỗi không huỷ ba service kia; "Re-run failed jobs" chỉ build lại phần lỗi
+      # Một service lỗi không huỷ các service kia; "Re-run failed jobs" chỉ build lại phần lỗi
       fail-fast: false
       matrix:
-        service: [client, server, ai-bot, ai-rec]
+        service: [client, server, ai-bot, ai-rec, ai-next-week]
     env:
       COMMIT: ${{ inputs.sha || github.sha }}
       BRANCH: ${{ inputs.branch || github.ref_name }}

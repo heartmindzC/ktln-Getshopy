@@ -1,7 +1,8 @@
 ﻿<#
 .SYNOPSIS
     Bộ thực thi deploy của Getshopy trên máy production: kéo image đã build sẵn trên GHCR rồi
-    cập nhật 4 service ứng dụng (client, server, ai-bot, ai-rec). KHÔNG build gì tại máy.
+    cập nhật 5 service ứng dụng (client, server, ai-bot, ai-rec, ai-next-week). KHÔNG build gì
+    tại máy.
 
 .DESCRIPTION
     Ba chế độ:
@@ -13,13 +14,14 @@
           -> chỉ đổi image, checkout giữ nguyên.
 
       -Poll   (dự phòng, mặc định TẮT) — tự hỏi: git fetch build_prod; commit mới mà CI trên
-              GitHub đã xanh và đã có đủ 4 image sha-<commit> -> deploy như trên.
+              GitHub đã xanh và đã có đủ 5 image sha-<commit> -> deploy như trên.
 
       -Rollback — quay tay về bản trước ghi trong state, đánh dấu bản hiện tại là lỗi.
 
-    Mỗi lần deploy: ổ Docker còn >= MinFreeGB; đủ 4 image trên GHCR (docker manifest inspect);
+    Mỗi lần deploy: ổ Docker còn >= MinFreeGB; đủ 5 image trên GHCR (docker manifest inspect);
     docker pull trước khi đụng bất cứ gì; ghi nhớ image đang chạy thành tag :rollback;
-    docker compose up -d --no-build --no-deps server ai-bot ai-rec (chờ healthy) rồi client;
+    docker compose up -d --no-build --no-deps server ai-bot ai-rec ai-next-week (chờ healthy)
+    rồi client;
     kiểm tra <HealthBaseUrl>/api/health và / cùng trả 200. Lỗi -> rollback về :rollback (và
     git reset --keep nếu đã dời checkout). Xong -> ghi state, gắn :local, xoá tag cũ.
 
@@ -72,8 +74,9 @@ $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 
 # Thứ tự có ý nghĩa: client lên SAU server (nginx của client phân giải tên server lúc khởi động)
-$Services = @('server', 'ai-bot', 'ai-rec', 'client')
-$Backend = @('server', 'ai-bot', 'ai-rec')
+# ai-next-week (28/11/2026): service riêng cho "Có thể bạn cần", server gọi qua AI_NEXT_WEEK_URL.
+$Services = @('server', 'ai-bot', 'ai-rec', 'ai-next-week', 'client')
+$Backend = @('server', 'ai-bot', 'ai-rec', 'ai-next-week')
 $TagPattern = '^sha-[0-9a-f]{7,40}$'
 $script:HealthOk = $false
 $script:RollbackOk = $false
@@ -91,7 +94,7 @@ $env:SERVER_DB_PREP = 'off'
 $MigrationsPath = 'ktln-Getshopy/qu-n-ly-ban-l/source/server/prisma/migrations'
 $MigrationNamePattern = '^\d{14}_[A-Za-z0-9_-]+$'
 
-# Thay đổi ở đây agent KHÔNG tự áp (chỉ cập nhật 4 service ứng dụng) -> cảnh báo làm tay
+# Thay đổi ở đây agent KHÔNG tự áp (chỉ cập nhật 5 service ứng dụng) -> cảnh báo làm tay
 $ManualPaths = [ordered]@{
     '^docker-compose[^/]*\.ya?ml$'                          = 'compose: service ứng dụng tự áp; service hạ tầng/gateway thì chạy tay  docker compose up -d <service>'
     '^gateway/'                                             = 'gateway: docker compose up -d --force-recreate gateway  (file mount đơn lẻ không tự cập nhật)'
@@ -350,7 +353,7 @@ function Start-AppServices([string[]]$Only) {
     }
 }
 
-# Mọi container của 4 service đã chạy ĐÚNG image (so ID, không so tag) của $ImageTag chưa.
+# Mọi container của 5 service đã chạy ĐÚNG image (so ID, không so tag) của $ImageTag chưa.
 # So ID: /rebuild cùng một commit ra image MỚI cùng tag -> vẫn phải deploy.
 function Test-AlreadyRunning([string]$ImageTag) {
     foreach ($svc in $Services) {

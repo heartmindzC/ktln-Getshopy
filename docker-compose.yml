@@ -86,6 +86,8 @@ services:
       REDIS_URL: redis://redis:6379
       AI_BOT_URL: http://ai-bot:3001
       AI_REC_URL: http://ai-rec:8000
+      # "Có thể bạn cần" — service riêng từ 28/11/2026 (trước đó nằm trong ai-rec)
+      AI_NEXT_WEEK_URL: http://ai-next-week:8002
       # Header X-Served-By = id container, để thấy bản nào trả lời (scripts/lb-demo.ps1).
       # Cổng public 8090 của gateway gỡ header này. Tắt: SERVED_BY_HEADER=0 trong .env.
       SERVED_BY_HEADER: ${SERVED_BY_HEADER:-1}

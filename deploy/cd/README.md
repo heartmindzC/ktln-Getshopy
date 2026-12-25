@@ -4,7 +4,7 @@
 |---|---|
 | `.github/workflows/ci.yml` | Kiểm thử mỗi PR / push vào `build_prod`, `main`. **Chỉ kiểm thử** — không build image, không deploy. |
 | `.github/workflows/rebuild-deploy.yml` | Comment `/rebuild` trên PR đã merge vào `build_prod`, hoặc bấm tay → build image → deploy → trả lời trên PR. |
-| `.github/workflows/images.yml` | (tái sử dụng) build + đẩy 4 image `client`, `server`, `ai-bot`, `ai-rec` lên GHCR. |
+| `.github/workflows/images.yml` | (tái sử dụng) build + đẩy 5 image `client`, `server`, `ai-bot`, `ai-rec`, `ai-next-week` lên GHCR. |
 | `.github/workflows/deploy.yml` | (tái sử dụng) gửi yêu cầu ký HMAC tới máy production, chờ kết quả + health check. |
 | `deploy/cd/webhook-listener.ps1` | Trên máy production: nhận yêu cầu, kiểm chữ ký, xếp hàng, gọi bộ thực thi. |
 | `deploy/cd/pull-deploy.ps1` | Trên máy production: kéo image, `docker compose up`, health check, rollback, dọn image. |
@@ -36,8 +36,8 @@ sequenceDiagram
     TS->>L: chuyển tiếp (chỉ path /hooks)
     L-->>GH: 202 + id job
     L->>D: chạy pull-deploy.ps1 -Tag sha-<HEAD>
-    D->>GHCR: docker pull 4 image
-    D->>D: git merge --ff-only, compose up (server, ai-bot, ai-rec → client)
+    D->>GHCR: docker pull 5 image
+    D->>D: git merge --ff-only, compose up (server, ai-bot, ai-rec, ai-next-week → client)
     D->>D: health: /api/health và / qua gateway (127.0.0.1:18000)
     alt health không đạt
         D->>D: rollback: image :rollback + git reset --keep
@@ -233,13 +233,15 @@ Quy tắc (19/11/2026): deploy **chỉ thay code**, không chạy script nào l�
 
 ## Rào chắn của mỗi lần deploy
 
-Ổ `D:` còn ≥ 20 GB · đủ 4 image trên GHCR · commit thuộc `origin/build_prod` · working tree sạch ·
+Ổ `D:` còn ≥ 20 GB · đủ 5 image trên GHCR · commit thuộc `origin/build_prod` · working tree sạch ·
 chỉ `git merge --ff-only` (không bao giờ `reset --hard`, không đụng `.env`) · kéo image **trước** khi
 đổi gì · `--no-deps` (không tạo lại postgres/clickhouse/redis) · `server` lên và healthy trước rồi mới
 tới `client` · health `/api/health` và `/` qua gateway trong 120 s · lỗi → rollback image `:rollback` +
 `git reset --keep` (từ chối thay vì ghi đè thay đổi cục bộ) · xong → giữ tag hiện tại + tag trước.
 
-Thay đổi ở `docker-compose.yml` của 4 service ứng dụng được áp tự động. Thay đổi hạ tầng (gateway,
+Thay đổi ở `docker-compose.yml` của 5 service ứng dụng được áp tự động (ai-next-week thêm 28/11/2026:
+lần deploy ĐẦU TIÊN chứa thay đổi này vẫn chạy `pull-deploy.ps1` bản cũ — 4 service — nên phải
+`docker compose up -d --no-build --no-deps ai-next-week` một lần bằng tay, với `IMAGE_TAG` của bản vừa deploy). Thay đổi hạ tầng (gateway,
 service khác trong compose, `local-infra-sandbox/`, `scripts/`, `monitoring/`, `.env.example`...) chỉ
 được **ghi cảnh báo** trong `deploy.log` kèm lệnh cần chạy tay. Giám sát, log tập trung, cảnh báo
 (prometheus, grafana, blackbox, loki, alloy, health-events — [docs/monitoring.md](../../docs/monitoring.md))
@@ -263,9 +265,9 @@ không nằm trong CD: bật / cập nhật bằng `docker compose up -d blackbo
 
 ## Giới hạn
 
-- Một máy, Docker Compose: mỗi lần deploy **tạo lại** 4 container → gián đoạn ngắn `[đo]` giây (gateway
+- Một máy, Docker Compose: mỗi lần deploy **tạo lại** các container ứng dụng → gián đoạn ngắn `[đo]` giây (gateway
   trả trang bảo trì 503). Kubernetes làm được rolling update không gián đoạn — xem `deploy/k8s-demo/`.
-- Mỗi lần deploy khởi động lại cả 4 service kể cả service không đổi (tag theo commit).
+- Mỗi lần deploy khởi động lại cả 5 service kể cả service không đổi (tag theo commit).
 - Rollback chỉ quay **image và checkout**; deploy không áp migration (xem mục trên), migration áp tay
   thì cũng không được hoàn tác tự động.
 - Hạ tầng (gateway, DB, Kafka, MinIO, ClickHouse...) vẫn deploy tay.

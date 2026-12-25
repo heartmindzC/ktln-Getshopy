@@ -60,7 +60,7 @@ const product = (id, extra = {}) => ({
 let RS;
 test.before(async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
-  process.env.AI_REC_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.AI_NEXT_WEEK_URL = `http://127.0.0.1:${server.address().port}`;
   console.warn = () => {};   // cảnh báo ai-rec lỗi là đúng kịch bản, không in ra
   RS = require(path.join(SRC, 'services/RecommendationService.js'));
 });
@@ -99,7 +99,7 @@ test('áp giá flash sale', async () => {
   assert.equal(p.original_price, 100000);
 });
 
-test('ai-rec bản cũ chưa có endpoint (404) -> [] (section ẩn)', async () => {
+test('ai-next-week trả 404 -> [] (section ẩn)', async () => {
   plan.status = 404;
   assert.deepEqual(await RS.getNextWeekProducts(42), []);
 });

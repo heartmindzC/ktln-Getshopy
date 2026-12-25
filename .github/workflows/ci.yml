@@ -8,6 +8,7 @@
 #   client   -> npm ci, oxlint (chỉ lỗi), vite build
 #   ai-bot   -> npm ci, prisma generate, kiểm cú pháp, test
 #   ai-rec   -> pip install, pytest
+#   ai-next-week -> pip install, pytest
 #
 # KHÔNG dùng pull_request_target: repo public, PR từ fork không được chạm tới
 # quyền ghi hay secret nào. Workflow này không có secret nào.
@@ -50,6 +51,7 @@ jobs:
       client: ${{ steps.filter.outputs.client }}
       ai_bot: ${{ steps.filter.outputs.ai_bot }}
       ai_rec: ${{ steps.filter.outputs.ai_rec }}
+      ai_next_week: ${{ steps.filter.outputs.ai_next_week }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -95,6 +97,7 @@ jobs:
           check client client
           check ai_bot ai-bot
           check ai_rec ai-rec
+          check ai_next_week ai-next-week
           cat "$GITHUB_OUTPUT"
 
   server:
@@ -213,5 +216,28 @@ jobs:
             ${{ env.SRC }}/ai-rec/pyproject.toml
       # requirements.txt có "-e ." nên phải cài từ thư mục ai-rec. Bộ test trộn kiểu
       # unittest và kiểu pytest (test_schedule.py) -> chạy bằng pytest để gom đủ cả hai.
+      - run: pip install -r requirements.txt "pytest>=8,<10"
+      - run: python -m pytest -q tests
+
+  # Service dự đoán mua lại tuần tới, tách khỏi ai-rec ngày 28/11/2026. pyproject.toml đặt
+  # pythonpath = "." nên chạy pytest từ thư mục ai-next-week là import được api/, models/.
+  ai-next-week:
+    name: ai-next-week — pytest
+    needs: changes
+    if: needs.changes.outputs.ai_next_week == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ env.SRC }}/ai-next-week
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ${{ env.SRC }}/ai-next-week/requirements.txt
       - run: pip install -r requirements.txt "pytest>=8,<10"
       - run: python -m pytest -q tests
