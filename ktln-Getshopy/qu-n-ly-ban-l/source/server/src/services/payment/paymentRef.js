@@ -87,13 +87,19 @@ function normalizeContent(raw) {
  * Trả về mảng vì một nội dung có thể chứa nhiều mã (khách paste nhầm).
  * Caller phải tự quyết định: >1 mã nghĩa là không xác định được đơn nào,
  * nên đưa vào hàng đợi admin thay vì đoán bừa.
+ *
+ * Mẫu dò là lookahead nên các lần khớp được phép chồng lên nhau. Sau khi
+ * chuẩn hoá đã bỏ khoảng trắng, một "GS" giả có thể đứng ngay trước mã thật:
+ * "ZP7DIKNO6E2G SEVQR GSREBJZ8DWK" -> "...6E2GSEVQRGSREBJZ8DWK". Regex thường
+ * khớp "GSEVQRGSREB" (sai checksum, bị loại) rồi nhảy qua 11 ký tự đó, nên mã
+ * thật GSREBJZ8DWK không bao giờ được xét (giao dịch SePay 110399778, 25/12/2026).
  */
 function extractPaymentRefs(rawContent) {
   const norm = normalizeContent(rawContent);
-  const pattern = new RegExp(`${PREFIX}[${ALPHABET}]{${BODY_LEN + 1}}`, 'g');
+  const pattern = new RegExp(`(?=(${PREFIX}[${ALPHABET}]{${BODY_LEN + 1}}))`, 'g');
   const found = new Set();
   for (const m of norm.matchAll(pattern)) {
-    if (isValidPaymentRef(m[0])) found.add(m[0]);
+    if (isValidPaymentRef(m[1])) found.add(m[1]);
   }
   return [...found];
 }
