@@ -1,0 +1,5 @@
+Model,Inference Latency (ms),P50 Latency (ms),P95 Latency (ms),Throughput (req/s),Training Time (s),Memory Usage (MB),CPU Utilization (%),Error Rate (%)
+Most Popular,0.0,0.0,0.0,5070403.19,0.27,1596.6,9.9,0.0
+Content-Based,1.979,2.032,2.31,505.33,2.8,1604.1,10.1,0.0
+Item-Based CF,7.655,8.116,10.331,130.63,3.14,1617.7,10.0,0.0
+Hybrid,6.784,7.275,7.996,147.41,7.74,1545.1,10.1,0.0
